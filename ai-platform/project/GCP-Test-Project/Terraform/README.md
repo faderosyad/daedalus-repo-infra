@@ -4,7 +4,7 @@ The Terraform configuration is split into independent roots by resource domain. 
 
 - `project/` creates the GCP project and enables the Compute Engine and Cloud Storage APIs.
 - `networking/` creates the VPC and subnet for the selected workspace.
-- `gcs/` creates the two Cloud Storage buckets and applies the workspace-specific lifecycle rules.
+- `gcs/` creates the three Cloud Storage buckets and applies the workspace-specific lifecycle rules.
 
 The `dev` and `prd` workspace values are repeated in each root's variables. Keep the project IDs and environment keys aligned across roots. The project root must be applied before `networking/` or `gcs/`; those roots explicitly target the project ID for the selected workspace. Networking and GCS can then be managed independently.
 

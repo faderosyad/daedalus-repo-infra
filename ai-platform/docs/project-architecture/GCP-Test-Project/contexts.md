@@ -41,5 +41,7 @@ All buckets are in `asia-southeast2`.
 | --- | --- | --- |
 | `dev` | `bucket-1-dev` | Delete objects after 3 days |
 | `dev` | `bucket-2-dev` | Delete objects after 1 day |
+| `dev` | `bucket-3-dev` | Delete objects after 3 days (same as bucket 1) |
 | `prd` | `bucket-1-prd` | No lifecycle deletion |
 | `prd` | `bucket-2-prd` | No lifecycle deletion |
+| `prd` | `bucket-3-prd` | No lifecycle deletion (same as bucket 1) |

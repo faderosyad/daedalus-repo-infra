@@ -1,6 +1,6 @@
 # GCP Test Project
 
-Terraform configuration to create development (`fade-codex-test-dev`) and production (`fade-codex-test-prd`) GCP projects, enable Compute Engine and Cloud Storage APIs, and create a VPC, subnet, and two Cloud Storage buckets in each project.
+Terraform configuration to create development (`fade-codex-test-dev`) and production (`fade-codex-test-prd`) GCP projects, enable Compute Engine and Cloud Storage APIs, and create a VPC, subnet, and three Cloud Storage buckets in each project.
 
 See [Terraform/README.md](Terraform/README.md) for the domain layout and deployment order.
 
@@ -18,6 +18,7 @@ flowchart TB
         DEVVPC --> DEVSUBNET[Subnet: ai-subnetdev<br/>10.10.0.0/24<br/>asia-southeast2]
         DEVSTORAGE --> DEVB1[Bucket: bucket-1-dev<br/>delete objects after 3 days]
         DEVSTORAGE --> DEVB2[Bucket: bucket-2-dev<br/>delete objects after 1 day]
+        DEVSTORAGE --> DEVB3[Bucket: bucket-3-dev<br/>delete objects after 3 days]
     end
 
     subgraph PRD[Production workspace: prd]
@@ -28,5 +29,6 @@ flowchart TB
         PRDVPC --> PRDSUBNET[Subnet: ai-subnetprd<br/>10.11.0.0/24<br/>asia-southeast2]
         PRDSTORAGE --> PRDB1[Bucket: bucket-1-prd<br/>no lifecycle deletion]
         PRDSTORAGE --> PRDB2[Bucket: bucket-2-prd<br/>no lifecycle deletion]
+        PRDSTORAGE --> PRDB3[Bucket: bucket-3-prd<br/>no lifecycle deletion]
     end
 ```
