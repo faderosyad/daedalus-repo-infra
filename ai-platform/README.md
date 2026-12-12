@@ -16,7 +16,7 @@ ai-platform/
 │   ├── ansible-guidelines/
 │   │   └── Project-Structure.md
 │   ├── terraform-guidelines/
-│   │   ├── Code-Guidelines.md
+│   │   ├── code-guidelines.md
 │   │   └── Project-Structure.md
 │   └── project-details/
 │       └── [Project Name/]
@@ -26,14 +26,7 @@ ai-platform/
 │       ├── README.md
 │       ├── Ansible/
 │       └── Terraform/
-│           └── [Resource Name]/
-│               ├── README.md
-│               ├── main.tf
-│               ├── outputs.tf
-│               ├── providers.tf
-│               ├── terraform.tf
-│               └── variables.tf
 └── skills/
 ```
 
-Project requirements live under `docs/project-details/`, while project implementation files live under `project/`. Terraform and Ansible layout conventions are documented in their respective `docs/*-guidelines/` directories.
+Project requirements live under `docs/project-details/`, while project implementation files live under `project/`. Terraform's internal project layout is defined in [docs/terraform-guidelines/Project-Structure.md](docs/terraform-guidelines/Project-Structure.md). Terraform and Ansible conventions are documented in their respective `docs/*-guidelines/` directories.

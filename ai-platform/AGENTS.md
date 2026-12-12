@@ -1,13 +1,14 @@
 # CODEX Agent MD file
 
 ## Docs Reference
-- Look into docs folder to get reference about the contexts
-- In docs folder there is many reference of the project. there will be `/docs/project-details/[project name]` folder there
-- Each folder have their own requirement. always asking what project that user want to work on
+- At the start of work on a project, identify the project from the user's request and read its requirement at `docs/project-details/<project-name>/requirement.md` before making changes.
+- Each project has a matching directory under `project/` and `docs/project-details/`. Use the requirement for that project; do not carry assumptions or requirements over from another project.
+- Ask which project only when it cannot be identified from the current request or conversation.
+- Before using a tool for project work, read its guidance under `docs/<tool>-guidelines/`, starting with files matching `*-guidelines.md`. Also read relevant structure or workflow documents in that directory. If no `*-guidelines.md` file exists, read the relevant available guidance files there.
 
 ## Project
 - Project and docs relation are 1 to 1. each project will have different folder
-- The structure of all project is the same. you could refer to `/docs/[Tools]-guidelines/Project-Structure.md` folder to look into the standard
+- The structure of projects follows the applicable tool structure guidance, such as `docs/terraform-guidelines/Project-Structure.md` or `docs/ansible-guidelines/Project-Structure.md`.
 - Project environment names are `dev` (development), `stg` (staging), and `prd` (production). Only configure an environment when its requirements are defined.
 
 ## Git Commit Standard
@@ -16,7 +17,7 @@
 
 ## Capability Reference
 ### Terraform
-- refer to `/docs/terraform-guidelines/`
+- Before creating or editing Terraform, read `docs/terraform-guidelines/*-guidelines.md` and the relevant structure guidance in `docs/terraform-guidelines/`.
 
 ### Ansible
-- refer to `docs/ansible-guidelines/`
+- Before creating or editing Ansible, read `docs/ansible-guidelines/*-guidelines.md` and the relevant structure guidance in `docs/ansible-guidelines/`.
