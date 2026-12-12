@@ -4,6 +4,8 @@ Terraform configuration to create development (`fade-codex-test-dev`) and produc
 
 See [Terraform/README.md](Terraform/README.md) for the domain layout and deployment order.
 
+See the [project architecture context](../../docs/project-architecture/GCP-Test-Project/contexts.md) for the environment and resource baseline.
+
 ## Target Cloud Architecture
 
 ```mermaid

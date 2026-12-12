@@ -1,8 +1,11 @@
 # CODEX Agent MD file
 
 ## Docs Reference
-- At the start of work on a project, identify the project from the user's request and read its requirement at `docs/project-details/<project-name>/requirement.md` before making changes.
-- Each project has a matching directory under `project/` and `docs/project-details/`. Use the requirement for that project; do not carry assumptions or requirements over from another project.
+- At the start of work on a project, identify the project from the user's request and read its context at `docs/project-architecture/<project-name>/contexts.md` before making changes.
+- Each project has a matching directory under `project/` and `docs/project-architecture/`. Use that project's context as the architecture baseline; do not carry assumptions or context over from another project.
+- Treat the user's request or linked ticket as the source of the new work's requirements. Project context describes the architecture baseline, and Terraform state records Terraform-managed infrastructure state.
+- Structure project context with an `## Architecture Baseline` section and an `## Resources` section organized by resource domain. Define environment/workspace names and `[env]` substitutions explicitly, then record shared context and per-environment values in tables. Include exact names, regions, CIDRs, APIs, and lifecycle or retention policies where relevant.
+- Use `docs/project-architecture/GCP-Test-Project/contexts.md` as the example when creating or updating project context. Update context when completed work changes the architecture baseline; keep implementation details in the project README and tool-specific docs.
 - Ask which project only when it cannot be identified from the current request or conversation.
 - Before using a tool for project work, read its guidance under `docs/<tool>-guidelines/`, starting with files matching `*-guidelines.md`. Also read relevant structure or workflow documents in that directory. If no `*-guidelines.md` file exists, read the relevant available guidance files there.
 

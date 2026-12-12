@@ -1,30 +1,29 @@
-# Terraform Standard Module Layout:
+# Terraform Standard Resource-Domain Layout
 
 [Project-Name]
 ├── Terraform/
-│   ├── [Resource-Group-Name]/             # e.g., GCP Networking, GKE
-│   │   ├── main.tf                        # Required: primary resources
-│   │   ├── variables.tf                   # Required: input variables
-│   │   ├── outputs.tf                     # Optional: output values
-│   │   ├── providers.tf                   # Required: provider configuration
-│   │   └── terraform.tf                   # Required: Terraform version constraints
-│   └── README.md                          # Required: resource documentation
+│   ├── README.md                          # Required: domain overview and deployment order
+│   ├── project/                           # Example independent Terraform root
+│   ├── networking/                        # VPC and subnet stay together
+│   └── gcs/                               # Example independent Terraform root
+
+Each resource-domain directory is an independent Terraform root and contains its own `main.tf`, `variables.tf`, `providers.tf`, `terraform.tf`, optional `outputs.tf`, `.terraform.lock.hcl`, and unique backend prefix. Add or omit domain directories according to the project's requirements.
+
+Keep tightly coupled networking resources, such as a VPC and its subnets, in the same `networking/` root. A root must not directly reference Terraform resource addresses from another root; pass values through inputs or use remote state outputs when needed.
 
 # Example
 ProjectX/
-├── Terraform/
-│   ├── gcp-networking/
-│   │   ├── main.tf
-│   │   ├── variables.tf
-│   │   ├── outputs.tf
-│   │   ├── providers.tf
-│   │   └── versions.tf
-│   │
-│   └── gke/
-│       ├── main.tf
-│       ├── variables.tf
-│       ├── outputs.tf
-│       ├── providers.tf
-│       └── versions.tf
-│
-└── README.md
+├── README.md
+└── Terraform/
+    ├── README.md
+    ├── project/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   ├── outputs.tf
+    │   ├── providers.tf
+    │   ├── terraform.tf
+    │   └── .terraform.lock.hcl
+    ├── networking/
+    │   └── ...
+    └── gcs/
+        └── ...

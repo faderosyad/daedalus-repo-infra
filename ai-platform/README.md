@@ -14,13 +14,14 @@ ai-platform/
 ├── README.md
 ├── docs/
 │   ├── ansible-guidelines/
-│   │   └── Project-Structure.md
+│   │   └── project-structure.md
 │   ├── terraform-guidelines/
 │   │   ├── code-guidelines.md
-│   │   └── Project-Structure.md
-│   └── project-details/
+│   │   └── project-structure.md
+│   └── project-architecture/
+│       ├── README.md
 │       └── [Project Name/]
-│           └── requirement.md
+│           └── contexts.md
 ├── project/
 │   └── [Project Name]/
 │       ├── README.md
@@ -29,4 +30,4 @@ ai-platform/
 └── skills/
 ```
 
-Project requirements live under `docs/project-details/`, while project implementation files live under `project/`. Terraform's internal project layout is defined in [docs/terraform-guidelines/Project-Structure.md](docs/terraform-guidelines/Project-Structure.md). Terraform and Ansible conventions are documented in their respective `docs/*-guidelines/` directories.
+Project architecture context lives under `docs/project-architecture/`; `AGENTS.md` defines its format and links to the GCP Test Project example. Tickets and user requests provide requirements for new work. Project implementation files live under `project/`. Terraform's internal layout is defined in [docs/terraform-guidelines/project-structure.md](docs/terraform-guidelines/project-structure.md). Terraform and Ansible conventions are documented in their respective `docs/*-guidelines/` directories.
