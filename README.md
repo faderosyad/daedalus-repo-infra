@@ -12,3 +12,6 @@ List of infrastructure that i created for my personal use
 
 #Terraform
 - Install Certmanager using Helm provider to Minikube
+
+#AI-Platform
+Repository for showcase my AI capability with infrastructure

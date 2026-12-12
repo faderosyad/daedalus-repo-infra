@@ -1,0 +1,1 @@
+# Fade Rosyad AI-Platform Infrastructure
