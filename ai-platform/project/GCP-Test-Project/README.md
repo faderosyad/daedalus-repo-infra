@@ -1,5 +1,5 @@
 # GCP Test Project
 
-Terraform configuration for the `fade-personal-space` GCP project. The networking stack enables the Compute Engine API, creates a custom mode VPC, and adds the `personal-subnet-a` subnet in `asia-southeast2`.
+Terraform configuration to create development (`ai-test-dev`) and production (`ai-test-prd`) GCP projects, enable the Compute Engine API, and create a VPC and subnet in each project.
 
 See [Terraform/gcp-networking/README.md](Terraform/gcp-networking/README.md) for usage.
