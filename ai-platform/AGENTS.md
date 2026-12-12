@@ -8,7 +8,7 @@
 
 ## Project
 - Project and docs relation are 1 to 1. each project will have different folder
-- The structure of projects follows the applicable tool structure guidance, such as `docs/terraform-guidelines/Project-Structure.md` or `docs/ansible-guidelines/Project-Structure.md`.
+- The structure of projects follows the applicable tool structure guidance, such as `docs/terraform-guidelines/project-structure.md` or `docs/ansible-guidelines/project-structure.md`.
 - Project environment names are `dev` (development), `stg` (staging), and `prd` (production). Only configure an environment when its requirements are defined.
 
 ## Git Commit Standard
