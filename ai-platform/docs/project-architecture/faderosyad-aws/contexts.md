@@ -1,0 +1,31 @@
+# faderosyad-aws
+
+## Architecture Baseline
+
+- **Cloud Provider**: AWS
+- **Region**: `ap-southeast-3` (Jakarta)
+- **Tooling**: Terraform
+
+Environment tokens used in resource names:
+
+| Environment | Workspace | `[env]` value |
+| --- | --- | --- |
+| Development | `dev` | `dev` |
+| Staging | `stg` | `stg` |
+| Production | `prd` | `prd` |
+
+## Resources
+
+### Networking
+
+- **VPC name pattern**: `faderosyad-vpc-[env]`
+- **VPC CIDR**: `10.12.0.0/16` (`dev`), `10.13.0.0/16` (`stg`), `10.14.0.0/16` (`prd`)
+- **Availability Zones**: 2 zones (`ap-southeast-3a`, `ap-southeast-3b`)
+- **Subnet tiering**: Public and private `/24` subnets per AZ (4 subnets per environment)
+- **CIDR continuity**: Continues from `GCP-Test-Project` (`10.10.0.0/24`, `10.11.0.0/24`)
+
+| Workspace | VPC CIDR | Public Subnets (`ap-southeast-3a` / `ap-southeast-3b`) | Private Subnets (`ap-southeast-3a` / `ap-southeast-3b`) |
+| --- | --- | --- | --- |
+| `dev` | `10.12.0.0/16` | `10.12.1.0/24` / `10.12.2.0/24` | `10.12.3.0/24` / `10.12.4.0/24` |
+| `stg` | `10.13.0.0/16` | `10.13.1.0/24` / `10.13.2.0/24` | `10.13.3.0/24` / `10.13.4.0/24` |
+| `prd` | `10.14.0.0/16` | `10.14.1.0/24` / `10.14.2.0/24` | `10.14.3.0/24` / `10.14.4.0/24` |
