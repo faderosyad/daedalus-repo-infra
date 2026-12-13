@@ -1,12 +1,31 @@
+locals {
+  active_project_id   = lookup(var.project_id, terraform.workspace, null)
+  supported_workspace = contains(keys(var.project_id), terraform.workspace)
+}
+
 data "google_compute_network" "vpc" {
-  project = var.project_id[terraform.workspace]
+  project = local.active_project_id
   name    = "fade-codex-test-${terraform.workspace}"
+
+  lifecycle {
+    precondition {
+      condition     = local.supported_workspace
+      error_message = "The active Terraform workspace must be defined in the project_id map."
+    }
+  }
 }
 
 data "google_compute_subnetwork" "subnet" {
-  project = var.project_id[terraform.workspace]
+  project = local.active_project_id
   name    = "ai-subnet${terraform.workspace}"
   region  = var.region
+
+  lifecycle {
+    precondition {
+      condition     = local.supported_workspace
+      error_message = "The active Terraform workspace must be defined in the project_id map."
+    }
+  }
 }
 
 data "google_compute_image" "ubuntu_2604" {
@@ -15,11 +34,10 @@ data "google_compute_image" "ubuntu_2604" {
 }
 
 resource "google_compute_instance" "haproxy" {
-  project                   = var.project_id[terraform.workspace]
+  project                   = local.active_project_id
   name                      = "haproxy-${terraform.workspace}"
   machine_type              = "e2-small"
   zone                      = var.zone
-  can_ip_forward            = true
   allow_stopping_for_update = true
 
   boot_disk {
@@ -40,5 +58,9 @@ resource "google_compute_instance" "haproxy" {
   labels = {
     environment = terraform.workspace
     purpose     = "haproxy"
+  }
+
+  lifecycle {
+    ignore_changes = [boot_disk[0].initialize_params[0].image]
   }
 }

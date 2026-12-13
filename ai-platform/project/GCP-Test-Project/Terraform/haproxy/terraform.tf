@@ -10,6 +10,6 @@ terraform {
 
   backend "gcs" {
     bucket = "faderosyad-terraform-state"
-    prefix = "terraform/daedalus/ai-platform/project/gcp-test-project/haproxy/"
+    prefix = "terraform/daedalus/ai-platform/project/gcp-test-project/haproxy"
   }
 }
