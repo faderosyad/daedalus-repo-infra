@@ -7,8 +7,8 @@ variable "project_id" {
   }
 }
 
-variable "bucket_1_lifecycle_days" {
-  description = "Object age in days before deletion from bucket 1; null means no lifecycle deletion."
+variable "bucket_image_lifecycle_days" {
+  description = "Object age in days before deletion from the image bucket; null means no lifecycle deletion."
   type        = map(number)
   default = {
     dev = 3
@@ -16,8 +16,8 @@ variable "bucket_1_lifecycle_days" {
   }
 }
 
-variable "bucket_2_lifecycle_days" {
-  description = "Object age in days before deletion from bucket 2; null means no lifecycle deletion."
+variable "bucket_data_lifecycle_days" {
+  description = "Object age in days before deletion from the data bucket; null means no lifecycle deletion."
   type        = map(number)
   default = {
     dev = 1
