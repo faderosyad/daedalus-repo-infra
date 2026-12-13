@@ -4,3 +4,4 @@
 **/*.backup
 .vscode
 **/*.bak
+**/plan-*.txt
