@@ -42,6 +42,15 @@ Enabled APIs in each project:
 
 Both instances have no external IP and no firewall rules in this phase. GCP-level IP forwarding is enabled for the VPN role; guest OS forwarding and Pritunl setup are deferred to Ansible.
 
+### HAProxy VM
+
+| Workspace | VM name | Machine type | OS | Boot disk | Zone | Network |
+| --- | --- | --- | --- | --- | --- | --- |
+| `dev` | `haproxy-dev` | `e2-small` | Ubuntu 26.04 LTS | 50 GB | `asia-southeast2-a` | Existing `fade-codex-test-dev` VPC and `ai-subnetdev` subnet |
+| `prd` | `haproxy-prd` | `e2-small` | Ubuntu 26.04 LTS | 50 GB | `asia-southeast2-a` | Existing `fade-codex-test-prd` VPC and `ai-subnetprd` subnet |
+
+Both instances have no external IP and no firewall rules in this phase. HAProxy software installation and proxy configuration are deferred to Ansible.
+
 ### GCS
 
 All buckets are in `asia-southeast2`.
