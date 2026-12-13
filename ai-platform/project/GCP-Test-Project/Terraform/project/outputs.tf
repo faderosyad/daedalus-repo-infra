@@ -1,4 +1,3 @@
-
 output "workspace" {
   description = "Terraform workspace used to create these resources."
   value       = terraform.workspace

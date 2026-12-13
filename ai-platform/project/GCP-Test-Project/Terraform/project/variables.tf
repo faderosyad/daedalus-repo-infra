@@ -1,5 +1,5 @@
 variable "project_id" {
-  description = "Project ID that will be use for this project"
+  description = "Project IDs keyed by Terraform workspace."
   type        = map(string)
   default = {
     dev = "fade-codex-test-dev"
@@ -8,7 +8,7 @@ variable "project_id" {
 }
 
 variable "project_name" {
-  description = "Project name that will be use for this project"
+  description = "Project names keyed by Terraform workspace."
   type        = map(string)
   default = {
     dev = "fade-codex-test-dev"
@@ -32,10 +32,4 @@ variable "folder_id" {
   description = "Optional folder ID under which to create the projects."
   type        = string
   default     = null
-}
-
-variable "region" {
-  description = "Region for the environment subnets."
-  type        = string
-  default     = "asia-southeast2"
 }
