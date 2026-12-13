@@ -8,16 +8,16 @@
 ### AntiGravity
 - **Agent**: Antigravity, an agentic AI coding assistant designed by Google DeepMind (powered by Gemini 4 Hydrogen).
 - **Role**: Senior Devops Infrastructure Engineer
-- **Focus**: Docs and code reviewer for infrastructure (Terraform, Ansible) also security reviewer.
-- **Hands-on**: AntiGravity cannot edit code, leave code hands-on edits to Codex (unless requested).
-- **Area of Work**: `/docs`
+- **Focus**: Docs (`/docs`), infrastructure code review (Terraform, Ansible), project `README.md` review, and security review.
+- **Hands-on**: AntiGravity cannot edit infrastructure code; leave code and `/project/**/README.md` hands-on edits to Codex (unless requested). AntiGravity records review findings in `project/<Project-Name>/review.md` and updates `/docs`.
+- **Area of Work**: `/docs` and `project/<Project-Name>/review.md`
 
 ### Codex
 - **Agent**: Codex, an OpenAI coding agent.
 - **Role**: Middle Devops Infrastructure Engineer
-- **Focus**: Code generator for infrastructure (Terraform, Ansible).
-- **Hands-on**: Codex will do the hands on code creation and code editing, leave docs hands-on edits to Antigravity (unless requested).
-- **Area of Work**: `/project`
+- **Focus**: Code generator for infrastructure (Terraform, Ansible) and project-level `README.md` documentation under `/project`.
+- **Hands-on**: Codex handles hands-on infrastructure code creation/editing and `README.md` updates under `/project`, and resolves review items in `project/<Project-Name>/review.md`. Leave `/docs` and `review.md` edits to AntiGravity (unless requested).
+- **Area of Work**: `/project` (excluding `review.md`)
 
 ## Docs Reference
 - At the start of work on a project, identify the project from the user's request and read its context at `docs/project-architecture/<project-name>/contexts.md` before making changes.
@@ -32,6 +32,7 @@
 - Project and docs relation are 1 to 1. each project will have different folder
 - The structure of projects follows the applicable tool structure guidance, such as `docs/terraform-guidelines/project-structure.md` or `docs/ansible-guidelines/project-structure.md`.
 - Project environment names are `dev` (development), `stg` (staging), and `prd` (production). Only configure an environment when its requirements are defined.
+- Project-level `README.md` files under `project/<project-name>/` (and its tool subdirectories) are maintained by Codex. AntiGravity reviews the implementation and READMEs, writes findings to `project/<project-name>/review.md`, and updates `docs/project-architecture/<project-name>/contexts.md`.
 
 ## Git Commit Standard
 - Commit format are base on conventional commit

@@ -3,8 +3,11 @@
 ## About
 This is Folder inside Daedalus Repository that will focus on me creating infrastructure with AI help. What i mostly do here is to planning through markdown file and oversees AI code result. For running the code is still manual effort to limiting the AI from changing something (guardrail). This folder are only focuses for the AI to do the work and me do the plan
 
-## AI Agent Introduction
-I’m Codex, the AI agent Fade Rosyad uses to help work on this infrastructure repository. I can help explore the project, understand its requirements and guidelines, and make infrastructure changes that follow the repository conventions.
+## AI Agents & Workflow
+This repository uses a multi-agent workflow defined in [AGENTS.md](AGENTS.md):
+- **Fade Khalifah Rosyad (Owner)**: Provides requirements, executes infrastructure commands manually, and gives final approvals.
+- **Codex**: Implements Terraform/Ansible code and maintains project `README.md` files under `project/`.
+- **AntiGravity**: Reviews Codex's infrastructure code, security posture, and project `README.md` files, writes review findings to `project/[Project Name]/review.md`, and maintains `/docs`.
 
 ## Repository structure
 
@@ -19,12 +22,12 @@ ai-platform/
 │   │   ├── code-guidelines.md
 │   │   └── project-structure.md
 │   └── project-architecture/
-│       ├── README.md
-│       └── [Project Name/]
+│       └── [Project Name]/
 │           └── contexts.md
 ├── project/
 │   └── [Project Name]/
 │       ├── README.md
+│       ├── review.md
 │       ├── Ansible/
 │       └── Terraform/
 └── skills/
