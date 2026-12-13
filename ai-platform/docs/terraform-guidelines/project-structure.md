@@ -5,7 +5,8 @@
 │   ├── README.md                          # Required: domain overview and deployment order
 │   ├── project/                           # Example independent Terraform root
 │   ├── networking/                        # VPC and subnet stay together
-│   └── gcs/                               # Example independent Terraform root
+│   ├── gcs/                               # Example independent Terraform root
+│   └── pritunl-vpn/                       # Example VM resource-domain root
 
 Each resource-domain directory is an independent Terraform root and contains its own `main.tf`, `variables.tf`, `providers.tf`, `terraform.tf`, optional `outputs.tf`, `.terraform.lock.hcl`, and unique backend prefix. Add or omit domain directories according to the project's requirements.
 
@@ -25,5 +26,7 @@ ProjectX/
     │   └── .terraform.lock.hcl
     ├── networking/
     │   └── ...
-    └── gcs/
+    ├── gcs/
+    │   └── ...
+    └── pritunl-vpn/
         └── ...

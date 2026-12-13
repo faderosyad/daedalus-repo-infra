@@ -33,15 +33,24 @@ Enabled APIs in each project:
 | `dev` | `10.10.0.0/24` | `asia-southeast2` |
 | `prd` | `10.11.0.0/24` | `asia-southeast2` |
 
+### Pritunl VPN VM
+
+| Workspace | VM name | Machine type | OS | Boot disk | Zone | Network |
+| --- | --- | --- | --- | --- | --- | --- |
+| `dev` | `pritunl-vpn-dev` | `e2-small` | Ubuntu 26.04 LTS | 50 GB | `asia-southeast2-a` | Existing `fade-codex-test-dev` VPC and `ai-subnetdev` subnet |
+| `prd` | `pritunl-vpn-prd` | `e2-small` | Ubuntu 26.04 LTS | 50 GB | `asia-southeast2-a` | Existing `fade-codex-test-prd` VPC and `ai-subnetprd` subnet |
+
+Both instances have no external IP and no firewall rules in this phase. GCP-level IP forwarding is enabled for the VPN role; guest OS forwarding and Pritunl setup are deferred to Ansible.
+
 ### GCS
 
 All buckets are in `asia-southeast2`.
 
 | Workspace | Bucket name | Object lifecycle |
 | --- | --- | --- |
-| `dev` | `bucket-1-dev` | Delete objects after 3 days |
-| `dev` | `bucket-2-dev` | Delete objects after 1 day |
-| `dev` | `bucket-3-dev` | Delete objects after 3 days (same as bucket 1) |
-| `prd` | `bucket-1-prd` | No lifecycle deletion |
-| `prd` | `bucket-2-prd` | No lifecycle deletion |
-| `prd` | `bucket-3-prd` | No lifecycle deletion (same as bucket 1) |
+| `dev` | `bucket-image-dev` | Delete objects after 3 days |
+| `dev` | `bucket-data-dev` | Delete objects after 1 day |
+| `dev` | `bucket-web-dev` | Delete objects after 3 days (same as image bucket) |
+| `prd` | `bucket-image-prd` | No lifecycle deletion |
+| `prd` | `bucket-data-prd` | No lifecycle deletion |
+| `prd` | `bucket-web-prd` | No lifecycle deletion (same as image bucket) |
