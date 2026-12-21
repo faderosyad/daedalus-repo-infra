@@ -29,3 +29,15 @@ Environment tokens used in resource names:
 | `dev` | `10.12.0.0/16` | `10.12.1.0/24` / `10.12.2.0/24` | `10.12.3.0/24` / `10.12.4.0/24` |
 | `stg` | `10.13.0.0/16` | `10.13.1.0/24` / `10.13.2.0/24` | `10.13.3.0/24` / `10.13.4.0/24` |
 | `prd` | `10.14.0.0/16` | `10.14.1.0/24` / `10.14.2.0/24` | `10.14.3.0/24` / `10.14.4.0/24` |
+
+### S3
+
+All buckets are in `ap-southeast-3`. Bucket names use the exact environment-specific values below.
+
+| Workspace | Bucket name | Object expiration | Incomplete multipart upload abort | Versioning |
+| --- | --- | --- | --- | --- |
+| `dev` | `faderosyad-bucket-openbot-dev` | 3 days | 7 days | Disabled |
+| `stg` | `faderosyad-bucket-openbot-stg` | 7 days | 7 days | Disabled |
+| `prd` | `faderosyad-bucket-openbot-prd` | None | 7 days | Enabled |
+
+Shared security defaults: all S3 Block Public Access settings enabled; `BucketOwnerEnforced` ownership (ACLs disabled); SSE-S3 encryption (`AES256`); deny requests that do not use HTTPS; and `force_destroy = false`.
