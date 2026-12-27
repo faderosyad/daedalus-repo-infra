@@ -1,6 +1,11 @@
 # daedalus-repo-infra
 List of infrastructure that i created for my personal use
 
+Most of my work here are related to
+1. Local Environment (linux machine)
+2. AWS Cloud
+3. GCP Cloud
+
 # Ansible
 - Redis
 
