@@ -1,36 +1,46 @@
-# Fade Rosyad AI Platform Infrastructure
+# Fade Rosyad AI Platform
 
-## About
-This is Folder inside Daedalus Repository that will focus on me creating infrastructure with AI help. What i mostly do here is to planning through markdown file and oversees AI code result. For running the code is still manual effort to limiting the AI from changing something (guardrail). This folder are only focuses for the AI to do the work and me do the plan
+A personal infrastructure lab inside the Daedalus repository where I explore building, managing, and reviewing cloud infrastructure alongside a team of AI teammates.
 
-## AI Agents & Workflow
-This repository uses a multi-agent workflow defined in [AGENTS.md](AGENTS.md):
-- **Fade Khalifah Rosyad (Owner)**: Provides requirements, executes infrastructure commands manually, and gives final approvals.
-- **Codex**: Implements Terraform/Ansible code and maintains project `README.md` files under `project/`.
-- **AntiGravity**: Reviews Codex's infrastructure code, security posture, and project `README.md` files, writes review findings to `project/[Project Name]/review.md`, and maintains `/docs`.
+## The Journey
 
-## Repository structure
+The goal here is simple: treat AI agents like a real SRE engineering team while keeping a clear human-in-the-loop guardrail. I focus on setting direction, planning through markdown docs, and deciding what ships. My AI teammates handle planning requirements, writing infrastructure code, and reviewing each other's work. To keep things safe, all live cloud and remote-state commands (`terraform init/plan/apply`, Ansible runs) are still executed manually by me.
 
-```text
-ai-platform/
-├── AGENTS.md
-├── README.md
-├── docs/
-│   ├── ansible-guidelines/
-│   │   └── project-structure.md
-│   ├── terraform-guidelines/
-│   │   ├── code-guidelines.md
-│   │   └── project-structure.md
-│   └── project-architecture/
-│       └── [Project Name]/
-│           └── contexts.md
-├── project/
-│   └── [Project Name]/
-│       ├── README.md
-│       ├── review.md
-│       ├── Ansible/
-│       └── Terraform/
-└── skills/
+## Tooling & Workflow
+
+Everything runs inside **OpenBot**, which lets multiple specialized agents collaborate in a shared project channel instead of relying on one catch-all prompt:
+
+- **Planning first**: Every request starts with clear requirements grounded in the project's docs and tool guidelines.
+- **Separated roles**: Different agents plan, implement, and review so mistakes are caught before anything hits the cloud.
+- **Peer review across models**: Using a different model family for review gives a genuine second pair of eyes on code structure, effectiveness, formatting, and credentials.
+
+```mermaid
+flowchart LR
+    Owner["Fade (Owner)<br/>Request & manual apply"] --> Planner["SRE Planner<br/>Requirement docs"]
+    Planner --> Worker["SRE Worker<br/>Code & tool READMEs"]
+    Worker --> Reviewer["SRE Reviewer<br/>Review & review.md"]
+    Reviewer -->|Fixes needed| Worker
+    Reviewer -->|Approved| Owner
 ```
 
-Project architecture context lives under `docs/project-architecture/`; `AGENTS.md` defines its format and links to the GCP Test Project example. Tickets and user requests provide requirements for new work. Project implementation files live under `project/`. Terraform's internal layout is defined in [docs/terraform-guidelines/project-structure.md](docs/terraform-guidelines/project-structure.md). Terraform and Ansible conventions are documented in their respective `docs/*-guidelines/` directories.
+## Meet the Team
+
+| Role | Name | Focus | Platform | Current Model |
+| --- | --- | --- | --- | --- |
+| **Owner** | Fade Khalifah Rosyad | Requirements, approvals, and manual cloud execution | Human | — |
+| **Planner** | `SRE Planner` | Principal SRE; turns requests into requirement docs and keeps project architecture docs updated | OpenBot (Antigravity) | Gemini Neon (Medium) |
+| **Worker** | `SRE Worker` | Senior SRE; implements Terraform, Ansible, Kubernetes, and related tooling from requirement docs | OpenBot (Antigravity) | Gemini Helium (Medium) |
+| **Reviewer** | `SRE Reviewer` | Senior SRE; reviews code effectiveness, structure, security/credentials, and formatting | OpenBot (Codex) | GPT-6 Luna (Medium) |
+
+*Note: Models reflect the current OpenBot setup and may evolve as this lab grows.*
+
+## Current Projects
+
+- **[faderosyad-aws](project/faderosyad-aws/README.md)** — AWS infrastructure in `ap-southeast-3` (`dev`, `stg`, `prd`) with VPC networking and private S3 buckets.
+- **[GCP-Test-Project](project/GCP-Test-Project/README.md)** — GCP infrastructure in `asia-southeast2` (`dev`, `prd`) with project setup, networking, GCS buckets, Pritunl VPN, and HAProxy VMs.
+
+## Where to Go Next
+
+- **[AGENTS.md](AGENTS.md)** — Entry point for agents: role ownership, request routing, workflow handoff, and shared conventions.
+- **[Terraform Guidelines](docs/terraform-guidelines/code-guidelines.md)** — Conventions, variable patterns, workspaces, remote state, and AWS/GCP rules (plus [project-structure.md](docs/terraform-guidelines/project-structure.md)).
+- **[Ansible Structure](docs/ansible-guidelines/project-structure.md)** — Standard layout for Ansible playbooks, roles, and inventories.

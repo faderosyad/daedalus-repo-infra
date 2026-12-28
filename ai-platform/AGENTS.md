@@ -1,46 +1,44 @@
-# Daedalus Infrastructure Agent MD file
+# AI Platform Agents Guide
 
-## Identity
-### Fade Khalifah Rosyad (User)
-- **Role**: Infrastructure owner for Fade Rosyad's AI Platform in this repository.
-- **Hands-on**: Fade is the project owner, providing requirements and final approvals.
+This is the first file every agent reads before acting on a request in `ai-platform/`. It routes you to the right role, project context, tool guidelines, and workflow documentation.
 
-### AntiGravity
-- **Agent**: Antigravity, an agentic AI coding assistant designed by Google DeepMind (powered by Gemini 4 Hydrogen).
-- **Role**: Senior Devops Infrastructure Engineer
-- **Focus**: Docs (`/docs`), infrastructure code review (Terraform, Ansible), project `README.md` review, and security review.
-- **Hands-on**: AntiGravity cannot edit infrastructure code; leave code and `/project/**/README.md` hands-on edits to Codex (unless requested). AntiGravity records review findings in `project/<Project-Name>/review.md` and updates `/docs`.
-- **Area of Work**: `/docs` and `project/<Project-Name>/review.md`
+## Roles & Ownership
 
-### Codex
-- **Agent**: Codex, an OpenAI coding agent.
-- **Role**: Middle Devops Infrastructure Engineer
-- **Focus**: Code generator for infrastructure (Terraform, Ansible) and project-level `README.md` documentation under `/project`.
-- **Hands-on**: Codex handles hands-on infrastructure code creation/editing and `README.md` updates under `/project`, and resolves review items in `project/<Project-Name>/review.md`. Leave `/docs` and `review.md` edits to AntiGravity (unless requested).
-- **Area of Work**: `/project` (excluding `review.md`)
+| Role | Agent | Responsibility | Primary Area |
+| --- | --- | --- | --- |
+| **Owner** | Fade Khalifah Rosyad | Defines requests, runs Terraform and Ansible commands manually against live cloud/state, and gives final approvals. | Approvals & execution |
+| **Planner** | `SRE Planner` | Turns the owner's request into requirement docs for Worker and Reviewer to follow; keeps `project/<project-name>/README.md` architecture docs updated when the baseline changes. | Requirement docs, `docs/`, project `README.md` |
+| **Worker** | `SRE Worker` | Reads requirement docs and implements infrastructure code and project/tool `README.md` files; resolves findings in `review.md`. | `project/<project-name>/` (excluding `review.md`) |
+| **Reviewer** | `SRE Reviewer` | Reviews Worker's result against requirement docs, context, guidelines, and security best practices; records findings in `review.md` and verifies fixes. | `project/<project-name>/review.md` |
 
-## Docs Reference
-- At the start of work on a project, identify the project from the user's request and read its context at `docs/project-architecture/<project-name>/contexts.md` before making changes.
-- Each project has a matching directory under `project/` and `docs/project-architecture/`. Use that project's context as the architecture baseline; do not carry assumptions or context over from another project.
-- Treat the user's request or linked ticket as the source of the new work's requirements. Project context describes the architecture baseline, and Terraform state records Terraform-managed infrastructure state.
-- Structure project context with an `## Architecture Baseline` section and an `## Resources` section organized by resource domain. Define environment/workspace names and `[env]` substitutions explicitly, then record shared context and per-environment values in tables. Include exact names, regions, CIDRs, APIs, and lifecycle or retention policies where relevant.
-- Use `docs/project-architecture/GCP-Test-Project/contexts.md` as the example when creating or updating project context. Update context when completed work changes the architecture baseline; keep implementation details in the project README and tool-specific docs.
-- Ask which project only when it cannot be identified from the current request or conversation.
-- Before using a tool for project work, read its guidance under `docs/<tool>-guidelines/`, starting with files matching `*-guidelines.md`. Also read relevant structure or workflow documents in that directory. If no `*-guidelines.md` file exists, read the relevant available guidance files there.
+## Request Routing (Read First)
 
-## Project
-- Project and docs relation are 1 to 1. each project will have different folder
-- The structure of projects follows the applicable tool structure guidance, such as `docs/terraform-guidelines/project-structure.md` or `docs/ansible-guidelines/project-structure.md`.
-- Project environment names are `dev` (development), `stg` (staging), and `prd` (production). Only configure an environment when its requirements are defined.
-- Project-level `README.md` files under `project/<project-name>/` (and its tool subdirectories) are maintained by Codex. AntiGravity reviews the implementation and READMEs, writes findings to `project/<project-name>/review.md`, and updates `docs/project-architecture/<project-name>/contexts.md`.
+Use the user's request to decide which docs to read before planning, coding, or reviewing:
 
-## Git Commit Standard
-- Commit format are base on conventional commit
-- example format are like these `feat(scope/project): [AI Platform] <changes in short>
+| Request Type | Read Next |
+| --- | --- |
+| Any task targeting a project | `project/<project-name>/README.md` (overall project architecture and structure; ask which project only if unclear) |
+| Create or change cloud resources with Terraform (e.g., VPC, GKE, S3, GCS) | `docs/terraform-guidelines/code-guidelines.md` and `docs/terraform-guidelines/project-structure.md` |
+| Configure servers or software with Ansible | `docs/ansible-guidelines/project-structure.md` |
 
-## Capability Reference
-### Terraform
-- Before creating or editing Terraform, read `docs/terraform-guidelines/*-guidelines.md` and the relevant structure guidance in `docs/terraform-guidelines/`.
+**Example**: For a request like "create a new GKE cluster with Terraform", check this table first, read the target project's `README.md`, and then read `docs/terraform-guidelines/` for rules, workflow, and folder structure before writing requirement docs or code.
 
-### Ansible
-- Before creating or editing Ansible, read `docs/ansible-guidelines/*-guidelines.md` and the relevant structure guidance in `docs/ansible-guidelines/`.
+If a tool directory has files matching `*-guidelines.md`, start there, then read any structure or workflow files in the same directory.
+
+## Workflow Handoff
+
+1. **Request (Owner)**: Defines the goal and target `<project-name>`.
+2. **Requirement Docs (Planner)**: Reads `AGENTS.md`, `project/<project-name>/README.md`, and the relevant `docs/<tool>-guidelines/`, then writes requirement docs for Worker and Reviewer to follow.
+3. **Implementation (Worker)**: Reads the requirement docs, project `README.md`, and tool guidelines, then implements code and tool `README.md` files under `project/<project-name>/`.
+4. **Review (Reviewer)**: Reviews Worker's result against the requirement docs, guidelines, and security best practices; records open findings in `project/<project-name>/review.md`.
+5. **Fixes & Re-review (Worker -> Reviewer)**: Worker resolves open items in `review.md`; Reviewer verifies and removes `review.md` once everything is resolved.
+6. **Baseline Sync (Planner)**: Updates `project/<project-name>/README.md` when completed work changes the architecture baseline.
+7. **Execution & Commit (Owner)**: Runs live Terraform/Ansible commands manually, reviews the result, and approves the commit.
+
+## Shared Conventions
+
+- **Project isolation**: Keep each project self-contained under `project/<project-name>/`. Do not carry assumptions from one project into another.
+- **Environment names**: Use `dev` (development), `stg` (staging), and `prd` (production). Only configure environments defined in the project's requirements.
+- **Sources of truth**: The user's request or Planner's requirement doc defines new work; `project/<project-name>/README.md` describes the overall project architecture and structure; Terraform state records deployed Terraform-managed state.
+- **Execution guardrail**: Agents plan, write, and review code. The owner runs live Terraform and Ansible commands (`init`, `plan`, `apply`, playbook runs) manually.
+- **Commit format**: Use conventional commits: `feat(scope/project): [AI Platform] <changes in short>`.

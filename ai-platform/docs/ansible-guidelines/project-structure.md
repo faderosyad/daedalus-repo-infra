@@ -63,21 +63,21 @@ ProjectX/
 │   │           └── main.yaml
 │   │
 │   ├── inventory/
-│   │   ├── development/
+│   │   ├── dev/
 │   │   │   ├── hosts.yaml
 │   │   │   └── group_vars/
 │   │   │       ├── kafka.yaml
 │   │   │       ├── redis.yaml
 │   │   │       └── vpn.yaml
 │   │   │
-│   │   ├── staging/
+│   │   ├── stg/
 │   │   │   ├── hosts.yaml
 │   │   │   └── group_vars/
 │   │   │       ├── kafka.yaml
 │   │   │       ├── redis.yaml
 │   │   │       └── vpn.yaml
 │   │   │
-│   │   └── production/
+│   │   └── prd/
 │   │       ├── hosts.yaml
 │   │       └── group_vars/
 │   │           ├── kafka.yaml

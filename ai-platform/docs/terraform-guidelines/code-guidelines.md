@@ -1,27 +1,106 @@
 # Terraform Guidelines
 
-## Terraform Convention
-- Always use public provider as possible
-- Always pin down the version of the resources that will be use
-- After finish the terraform file, always run `terraform fmt` to tidy up its formatting
-- Keep Terraform code organized by resource domain under each project's `Terraform/` directory. Use a separate root directory for each independently managed domain, such as `project/`, `networking/`, and `gcs/`.
-- Each domain directory is an independent Terraform root with its own `main.tf`, `variables.tf`, `providers.tf`, `terraform.tf`, outputs as needed, provider lock file, and unique GCS backend prefix.
-- Networking is a grouping exception: keep tightly coupled network resources such as the VPC and its subnets together in one `networking/` root. Do not split those resources into separate roots just because they are different resource types.
-- Keep resources in their owning domain. A Terraform root cannot directly reference resource addresses from a sibling root. Exchange values through explicitly declared inputs or, when appropriate, a `terraform_remote_state` output; never write cross-root references such as `google_project.project...` unless that resource is declared in the same root.
-- Where roots use the same environment-specific values, keep their workspace-keyed maps consistent. Make dependencies between roots explicit in documentation and apply order (for example, create the project before networking and GCS resources that target it).
-- Prefer each root to own the API services needed by its resources, unless project-level API management is intentionally centralized in the `project/` root. Do not manage the same `google_project_service` resource from multiple roots/states.
-- Update project and domain READMEs when changing the root layout, resource names, outputs, backend prefixes, or operational order.
-- Isolate each environment with a Terraform workspace. A plan or apply in one workspace must target only that workspace's environment.
-- Before planning, inspect the active workspace with `terraform workspace show`; select the intended `dev`, `stg`, or `prd` workspace first. Do not assume the default workspace is an environment.
-- For values that differ by environment, use typed Terraform variables keyed by workspace name (for example `project_id[terraform.workspace]`, `project_name[terraform.workspace]`, and `subnet_cidr[terraform.workspace]`). Keep shared values such as region in ordinary single-value variables.
-- Keep environment keys consistent across related variable maps and the workspaces. Add values only for environments included in that project's requirements; do not invent staging resources just because `stg` is a standard environment name.
-- Document workspace selection and the active-workspace effect in the Terraform README. Run the plan only after selecting the intended workspace and summarize its result.
+This guide reflects the actual AWS (`faderosyad-aws`) and GCP (`GCP-Test-Project`) implementations in this repository. Agents should read this alongside [project-structure.md](project-structure.md) and the target project's `project/<project-name>/README.md` before planning, writing, or reviewing Terraform.
 
-#### Terraform state management
-- Use the shared Google Cloud Storage backend for Terraform state. The backend bucket is pre-provisioned, and its physical location is fixed; do not recreate it, move it, or make its location environment-specific.
-- Configure backend `bucket` and `prefix` in each Terraform root. Use the standardized prefix format `terraform/daedalus/ai-platform/project/<project-slug>/<resource-domain>` with lowercase project and domain slugs (for example, `.../gcp-test-project/networking`). Each root must have its own prefix.
-- Keep environment isolation in Terraform workspaces. Do not append a workspace name to the configured prefix; Terraform derives a separate state object for each non-default workspace.
-- Treat any backend bucket or prefix change as a state migration. Inspect the existing backend and state destination first, then use `terraform init -migrate-state` when preserving/moving state is intended. Use `-reconfigure` only when deliberately pointing this working directory at an already-correct backend without migrating state. Never casually overwrite or discard remote state.
-- Authenticate to GCS through the normal Google credentials chain (such as Application Default Credentials); do not put credentials in backend configuration or commit them.
-- Keep the Google provider's bootstrap `project` and `region` fixed in `providers.tf` for this repository (`fade-personal-project` and `asia-southeast2`). Do not derive these provider defaults from the active workspace. Set the target project explicitly on managed resources using the project created/selected for that workspace.
-- Before planning, confirm the backend initialized successfully and verify the active workspace. Summarize the plan for that workspace only.
+## Core Conventions
+
+- Use official public providers (`hashicorp/aws`, `hashicorp/google`) where possible.
+- Require Terraform `>= 1.5.0` and pin exact provider versions (for example, `6.75.0` for AWS, `6.30.0` for GCP). Keep `.terraform.lock.hcl` committed in each root.
+- Run `terraform fmt` after editing `.tf` files.
+- Keep one independent Terraform root per resource domain under `project/<project-name>/Terraform/`.
+- Do not write cross-root resource references. Share values across roots using aligned workspace-keyed variables, `data` source lookups, or `terraform_remote_state` outputs.
+- Keep tightly coupled resources together in one root (for example, VPC, subnets, IGW, and route tables stay in `networking/`).
+- Document apply order, backend prefixes, outputs, and workspace commands in `project/<project-name>/Terraform/README.md` whenever roots, names, or dependencies change.
+
+## Variables & Environment Lookups
+
+Separate shared settings from environment-specific settings in each root's `variables.tf`:
+
+- **Shared values** (same in every workspace): use single-value typed variables (for example `region`, `zone`, `abort_incomplete_multipart_upload_days`).
+- **Environment-specific values** (differ per environment): use `map(...)` variables keyed by workspace name (`dev`, `stg`, `prd`). Include keys **only** for environments defined in the project's requirements (do not invent `stg` if the project only uses `dev` and `prd`).
+- Keep environment keys and shared values (like `project_id` or CIDRs) aligned across sibling roots.
+
+Look up per-environment values with `terraform.workspace`:
+
+```hcl
+# Direct lookup (fails if workspace key is missing)
+project = var.project_id[terraform.workspace]
+
+# Lookup in locals + explicit workspace guard (preferred pattern, see AWS s3/)
+locals {
+  environment = terraform.workspace
+  bucket_name = lookup(var.bucket_name, local.environment, null)
+}
+```
+
+### Guard Against the `default` Workspace
+
+Never treat the `default` workspace as an environment. Prefer an explicit `lifecycle` `precondition` on the root's primary resource (as used in `faderosyad-aws/Terraform/s3/main.tf`):
+
+```hcl
+lifecycle {
+  precondition {
+    condition     = contains(keys(var.bucket_name), local.environment)
+    error_message = "Workspace '${local.environment}' is not supported. Select one of: dev, stg, prd."
+  }
+}
+```
+
+## Workspaces & Execution Flow
+
+Each resource-domain directory has its own GCS backend prefix, so workspaces are managed **separately inside each root**.
+
+Standard operator flow (run per root, per environment):
+
+```sh
+cd project/<project-name>/Terraform/<resource-domain>
+terraform init
+terraform workspace new dev      # first time in this root
+# Otherwise: terraform workspace select dev
+terraform workspace show
+terraform plan
+terraform apply
+```
+
+Follow the project's documented apply order:
+- **GCP (`GCP-Test-Project`)**: `project/` -> `networking/` -> `pritunl-vpn/` and `haproxy/` (both look up the existing VPC/subnet via `data` sources). `gcs/` can run anytime after `project/`.
+- **AWS (`faderosyad-aws`)**: `networking/` and `s3/` are currently independent roots.
+
+## Remote State (Shared GCS Backend)
+
+Both AWS and GCP projects store Terraform state in the pre-provisioned shared GCS bucket `faderosyad-terraform-state`. Do not recreate, move, or make the bucket environment-specific.
+
+```hcl
+backend "gcs" {
+  bucket = "faderosyad-terraform-state"
+  prefix = "terraform/daedalus/ai-platform/project/<project-slug>/<resource-domain>"
+}
+```
+
+- Use lowercase slugs for `<project-slug>` and `<resource-domain>`, with no trailing slash.
+- Every root must have its own unique `prefix`.
+- **Do not** append a workspace name to `prefix`; Terraform automatically stores separate state objects for each non-default workspace.
+- Authenticate to GCS through standard Google Application Default Credentials. Never commit credentials or put them in backend blocks.
+- Treat any bucket or prefix change as a state migration: inspect existing state first and use `terraform init -migrate-state`. Use `-reconfigure` only when pointing at an already-correct backend without migrating state.
+
+## Provider-Specific Rules
+
+### AWS (`faderosyad-aws`)
+- Configure `provider "aws"` with `region = var.region` and `default_tags`:
+  - `Project = "<project-name>"`
+  - `Environment = terraform.workspace`
+  - `ManagedBy = "Terraform"`
+- Authenticate with the intended AWS profile/credentials via environment or CLI config. Never hardcode credentials in `.tf` files.
+- S3 security baseline: `force_destroy = false`, all four public access blocks enabled, `BucketOwnerEnforced` ownership (ACLs disabled), `SSE-S3` (`AES256`) encryption, and a bucket policy denying non-HTTPS requests (`aws:SecureTransport = "false"`).
+
+### GCP (`GCP-Test-Project`)
+- Keep the Google provider's bootstrap `project` and `region` fixed in `providers.tf` (`project = "fade-personal-project"`, `region = "asia-southeast2"`). Do **not** derive these defaults from `terraform.workspace`.
+- Set `project = var.project_id[terraform.workspace]` explicitly on every managed resource and data source.
+- Manage each `google_project_service` API in a single root (currently `project/`), never across multiple roots/states.
+- Label resources consistently with `environment = terraform.workspace` and `purpose = "<resource-domain>"`.
+
+## Agent Guardrails
+
+- Agents plan, write, format (`terraform fmt`), and review Terraform files and READMEs.
+- The **owner** runs live `terraform init`, `terraform workspace ...`, `terraform plan`, and `terraform apply` commands manually against cloud and remote state.
+- Before handing off, verify every variable map matches the project's documented environments, every root has a unique backend prefix, and `Terraform/README.md` matches the actual layout and apply order.
