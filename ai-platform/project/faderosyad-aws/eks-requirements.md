@@ -1,4 +1,4 @@
-# Requirement Doc: AWS EKS for `faderosyad-aws`
+# Requirement Doc: AWS EKS for `faderosyad-aws` (Rev 2 — Public Modules & `data.tf`)
 
 - **Project**: `faderosyad-aws`
 - **Branch**: `feat/ai-platform/faderosyad-aws-eks`
@@ -10,74 +10,81 @@
 
 Provision an Amazon EKS cluster per workspace (`dev`, `stg`, `prd`) in `ap-southeast-3` with worker nodes running in private subnets, outbound internet egress via a single NAT Gateway per environment, and the required EKS addons including EBS CSI Driver.
 
+**Revision 2 changes (owner directive)**:
+1. Centralize **all** `data` blocks in `data.tf` (no `data` sources scattered in `main.tf`, `iam.tf`, etc.).
+2. Revamp `Terraform/eks/` to use public Terraform Registry modules instead of hand-written low-level IAM/cluster/node-group/addon resources.
+3. Pin **exact** versions (`version = "X.Y.Z"`) for all providers and modules.
+
 ## 2. Guardrails & Guidelines
 
 - Follow `ai-platform/AGENTS.md`, `ai-platform/docs/terraform-guidelines/code-guidelines.md`, and `ai-platform/docs/terraform-guidelines/project-structure.md`.
-- **Execution guardrail**: Run `terraform fmt` on modified `.tf` files. Do **not** run live `terraform init`, `terraform workspace`, `terraform plan`, or `terraform apply` against cloud or remote state.
-- **No cross-root resource references**: `Terraform/eks/` must discover the VPC and private subnets via AWS `data` sources (matching `faderosyad-vpc-<env>` and `Tier = private`).
-- **Provider pinning**: Require Terraform `>= 1.5.0` and pin exact provider versions (`hashicorp/aws` = `6.75.0`, and `hashicorp/tls` = `4.0.6` if used for the OIDC thumbprint).
+- **Execution guardrail**: Run `terraform fmt` on modified `.tf` files and `terraform providers lock` (for lockfiles only, no `.terraform/` directory left behind). Do **not** run live `terraform init`, `terraform workspace`, `terraform plan`, or `terraform apply` against cloud or remote state.
+- **No cross-root resource references**: `Terraform/eks/` discovers the VPC and private subnets via `data` blocks in `data.tf`.
 - **Default tags**: Keep `Project = "faderosyad-aws"`, `Environment = terraform.workspace`, and `ManagedBy = "Terraform"` in `provider "aws"`.
 
-## 3. Changes to `Terraform/networking/`
+## 3. `Terraform/networking/` (Already Implemented)
 
-Update the existing `networking/` root so private subnets have internet egress for EKS worker nodes and subnets carry EKS discovery tags:
+Keep the approved `Terraform/networking/` implementation intact (1 NAT Gateway + EIP in `ap-southeast-3a`, private route table + associations, EKS subnet tags, workspace precondition guard, pinned `hashicorp/aws = "6.75.0"`, committed `.terraform.lock.hcl`, and outputs). Confirm no `data` blocks exist outside `data.tf` (none are used in `networking/`).
 
-1. **Single NAT Gateway & EIP (per workspace)**:
-   - Create `aws_eip.nat` (`domain = "vpc"`, `Name = "faderosyad-nat-eip-${local.environment}"`, `depends_on = [aws_internet_gateway.main]`).
-   - Create `aws_nat_gateway.main` in the first public subnet (`ap-southeast-3a`, i.e., `aws_subnet.public[var.availability_zones[0]].id`), tagged `Name = "faderosyad-nat-${local.environment}"`, `depends_on = [aws_internet_gateway.main]`.
-2. **Private Route Table**:
-   - Create `aws_route_table.private` (`Name = "faderosyad-private-${local.environment}"`) with default route `0.0.0.0/0` -> `aws_nat_gateway.main.id`.
-   - Associate all private subnets (`aws_subnet.private`) with `aws_route_table.private` via `aws_route_table_association.private`.
-3. **EKS Subnet Tags**:
-   - Public subnets (`aws_subnet.public`): add `"kubernetes.io/role/elb" = "1"` and `"kubernetes.io/cluster/faderosyad-eks-${local.environment}" = "shared"`.
-   - Private subnets (`aws_subnet.private`): add `"kubernetes.io/role/internal-elb" = "1"` and `"kubernetes.io/cluster/faderosyad-eks-${local.environment}" = "shared"`.
-4. **Workspace Guard & Provider Pin**:
-   - Add an explicit `lifecycle { precondition { ... } }` on `aws_vpc.main` rejecting unsupported workspaces (only `dev`, `stg`, `prd` allowed).
-   - Pin `hashicorp/aws` to `"6.75.0"` in `networking/terraform.tf` (aligning with `s3/terraform.tf`).
-5. **Outputs**:
-   - Add `nat_gateway_id`, `nat_gateway_public_ip`, and `private_route_table_id` to `networking/outputs.tf`.
+## 4. Revamped Root: `Terraform/eks/`
 
-## 4. New Root: `Terraform/eks/`
+Replace the hand-written resources in `ai-platform/project/faderosyad-aws/Terraform/eks/` (removing obsolete `iam.tf` and `addons.tf`) with a clean, module-based layout:
+- `terraform.tf`
+- `providers.tf`
+- `variables.tf`
+- `data.tf` (all `data` blocks live here)
+- `main.tf` (locals, `terraform_data.workspace_guard`, `module "eks"`, and `module "ebs_csi_pod_identity"`)
+- `outputs.tf`
+- `.terraform.lock.hcl`
 
-Create an independent Terraform root at `ai-platform/project/faderosyad-aws/Terraform/eks/` with `terraform.tf`, `providers.tf`, `variables.tf`, `main.tf`, `iam.tf`, `addons.tf` (or keep cleanly organized), and `outputs.tf`.
-
-### 4.1 Backend & Providers
+### 4.1 Backend & Exact Provider Pins (`terraform.tf`, `providers.tf`)
 - GCS remote state backend:
   - `bucket = "faderosyad-terraform-state"`
-  - `prefix = "terraform/daedalus/ai-platform/project/faderosyad-aws/eks"` (lowercase, no trailing slash, no workspace suffix)
+  - `prefix = "terraform/daedalus/ai-platform/project/faderosyad-aws/eks"`
 - `required_version = ">= 1.5.0"`
-- `hashicorp/aws` pinned to `"6.75.0"`
-- `hashicorp/tls` pinned to `"4.0.6"` (for OIDC provider thumbprint)
+- Exact provider pins (matching `terraform-aws-modules/eks/aws` `21.31.0` dependencies):
+  - `hashicorp/aws` = `"6.75.0"`
+  - `hashicorp/tls` = `"4.0.6"`
+  - `hashicorp/time` = `"0.14.2"`
+- Regenerate `.terraform.lock.hcl` with `terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=darwin_amd64` so all three pinned providers (`aws`, `tls`, `time`) are locked, with no `.terraform/` directory left behind.
 
-### 4.2 Network Discovery
+### 4.2 Centralized Data Sources (`data.tf`)
+Place **every** `data` block in `Terraform/eks/data.tf`:
+- `data "aws_caller_identity" "current" {}`
+- `data "aws_partition" "current" {}`
 - `data "aws_vpc" "main"` filtered by `tag:Name = "faderosyad-vpc-${local.environment}"`
 - `data "aws_subnets" "private"` filtered by `vpc-id = data.aws_vpc.main.id` and `tag:Tier = "private"`
 
-### 4.3 EKS Cluster (`aws_eks_cluster.main`)
-- **Cluster Name**: `faderosyad-eks-${local.environment}`
-- **Kubernetes Version**: `"1.37"` (configurable per workspace via map variable, defaulting to `"1.37"` for `dev`, `stg`, `prd`)
-- **Upgrade Policy**: `support_type = "STANDARD"` (prevents unexpected Extended Support charges)
-- **Workspace Guard**: `lifecycle { precondition { ... } }` on `aws_eks_cluster.main` rejecting `default` or any workspace not in `dev`, `stg`, `prd`
-- **Access Config**:
+### 4.3 Workspace Guard (`main.tf`)
+Because `module` blocks do not support `lifecycle { precondition }`, include:
+- `resource "terraform_data" "workspace_guard"` with `lifecycle { precondition { ... } }` validating `local.valid_workspace` (`dev`, `stg`, `prd` only; rejects `default` or any unknown workspace).
+
+### 4.4 EKS Cluster Module (`module "eks"` in `main.tf`)
+- **Module**: `terraform-aws-modules/eks/aws`
+- **Pinned Version**: `"21.31.0"` (exact pin, AWS provider v6 compatible)
+- **Verified v21.31.0 Inputs**:
+  - `name = local.cluster_name` (`faderosyad-eks-${local.environment}`)
+  - `kubernetes_version = local.cluster_version` (default `"1.37"` for `dev`, `stg`, `prd`)
+  - `upgrade_policy = { support_type = "STANDARD" }`
   - `authentication_mode = "API_AND_CONFIG_MAP"`
-  - `bootstrap_cluster_creator_admin_permissions = true`
-- **VPC Config**:
+  - `enable_cluster_creator_admin_permissions = true`
+  - `enable_irsa = true`
+  - `vpc_id = data.aws_vpc.main.id`
   - `subnet_ids = data.aws_subnets.private.ids`
   - `endpoint_private_access = true`
-  - `endpoint_public_access = true`
-  - `public_access_cidrs` configurable per workspace (default `["0.0.0.0/0"]` with a clear variable comment advising IP restriction for `prd`)
-- **Control Plane Logging**:
-  - `enabled_cluster_log_types = ["api", "audit", "authenticator"]`
-  - Explicit `aws_cloudwatch_log_group` at `/aws/eks/faderosyad-eks-${local.environment}/cluster` with `retention_in_days` per workspace (`dev = 7`, `stg = 14`, `prd = 30`) and `depends_on` from the cluster
-- **Cluster IAM Role**: Trust `eks.amazonaws.com`, attach `arn:aws:iam::aws:policy/AmazonEKSClusterPolicy`
-
-### 4.4 Managed Node Group (`aws_eks_node_group.main`)
-- **Name**: `faderosyad-eks-ng-${local.environment}`
-- **Subnets**: `data.aws_subnets.private.ids` (private subnets only)
-- **AMI Type**: `AL2023_x86_64_STANDARD`
-- **Update Config**: `max_unavailable = 1`
-- **Lifecycle**: `ignore_changes = [scaling_config[0].desired_size]`
-- **Per-workspace sizing** (via typed `map(object(...))` variable):
+  - `endpoint_public_access = local.endpoint_public_access` (`dev = true`, `stg = true`, `prd = false`)
+  - `endpoint_public_access_cidrs = local.endpoint_public_access ? local.public_access_cidrs : []` (`dev`/`stg` default `["0.0.0.0/0"]` with restriction note; `prd = []`)
+  - `enabled_log_types = ["api", "audit", "authenticator"]`
+  - `create_cloudwatch_log_group = true`
+  - `cloudwatch_log_group_retention_in_days = local.log_retention_days` (`dev = 7`, `stg = 14`, `prd = 30`)
+  - `addons`:
+    - `vpc-cni = { before_compute = true, most_recent = true, resolve_conflicts_on_create = "OVERWRITE", resolve_conflicts_on_update = "PRESERVE" }`
+    - `kube-proxy = { before_compute = true, most_recent = true, resolve_conflicts_on_create = "OVERWRITE", resolve_conflicts_on_update = "PRESERVE" }`
+    - `eks-pod-identity-agent = { before_compute = true, most_recent = true, resolve_conflicts_on_create = "OVERWRITE", resolve_conflicts_on_update = "PRESERVE" }`
+    - `coredns = { most_recent = true, resolve_conflicts_on_create = "OVERWRITE", resolve_conflicts_on_update = "PRESERVE" }`
+    - `aws-ebs-csi-driver = { most_recent = true, resolve_conflicts_on_create = "OVERWRITE", resolve_conflicts_on_update = "PRESERVE" }`
+  - `eks_managed_node_groups`:
+    - `main` with `name = "faderosyad-eks-ng-${local.environment}"`, `use_name_prefix = false`, `ami_type = "AL2023_x86_64_STANDARD"`, `update_config = { max_unavailable = 1 }`, and per-workspace sizing:
 
 | Workspace | Instance Types | Capacity Type | Min | Desired | Max | Disk (GiB) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -85,41 +92,31 @@ Create an independent Terraform root at `ai-platform/project/faderosyad-aws/Terr
 | `stg` | `["t3.medium"]` | `SPOT` | 2 | 2 | 4 | 30 |
 | `prd` | `["t3.large"]` | `ON_DEMAND` | 2 | 3 | 6 | 50 |
 
-- **Node IAM Role**: Trust `ec2.amazonaws.com`, attach:
-  - `arn:aws:iam::aws:policy/AmazonEKSWorkerNodePolicy`
-  - `arn:aws:iam::aws:policy/AmazonEKS_CNI_Policy`
-  - `arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly`
-
-### 4.5 EKS Addons & IAM
-Install all 5 managed EKS addons:
-1. `vpc-cni` (`resolve_conflicts_on_create = "OVERWRITE"`, `resolve_conflicts_on_update = "PRESERVE"`)
-2. `kube-proxy` (`resolve_conflicts_on_create = "OVERWRITE"`, `resolve_conflicts_on_update = "PRESERVE"`)
-3. `eks-pod-identity-agent` (`resolve_conflicts_on_create = "OVERWRITE"`, `resolve_conflicts_on_update = "PRESERVE"`)
-4. `coredns` (depends on `aws_eks_node_group.main`, `resolve_conflicts_on_create = "OVERWRITE"`, `resolve_conflicts_on_update = "PRESERVE"`)
-5. `aws-ebs-csi-driver` (depends on `aws_eks_node_group.main`, `eks-pod-identity-agent`, and the EBS CSI Pod Identity association; `resolve_conflicts_on_create = "OVERWRITE"`, `resolve_conflicts_on_update = "PRESERVE"`)
-
-**EBS CSI Driver IAM (EKS Pod Identity)**:
-- Create `aws_iam_role.ebs_csi` trusting `pods.eks.amazonaws.com` with actions `sts:AssumeRole` and `sts:TagSession`.
-- Attach `arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy`.
-- Create `aws_eks_pod_identity_association.ebs_csi` for `namespace = "kube-system"`, `service_account = "ebs-csi-controller-sa"`.
-
-**OIDC Provider (IRSA compatibility)**:
-- Create `data.tls_certificate.eks` and `aws_iam_openid_connect_provider.main` using the cluster OIDC issuer URL.
+### 4.5 EBS CSI Pod Identity Module (`module "ebs_csi_pod_identity"` in `main.tf`)
+- **Module**: `terraform-aws-modules/eks-pod-identity/aws`
+- **Pinned Version**: `"2.12.0"` (exact pin, AWS provider v6 compatible)
+- **Verified v2.12.0 Inputs**:
+  - `name = "faderosyad-eks-ebs-csi-${local.environment}"`
+  - `use_name_prefix = false`
+  - `attach_aws_ebs_csi_policy = true`
+  - `trust_policy_conditions` with `StringEquals` on:
+    - `aws:SourceAccount` = `[data.aws_caller_identity.current.account_id]`
+    - `aws:SourceArn` = `["arn:${data.aws_partition.current.partition}:eks:${var.region}:${data.aws_caller_identity.current.account_id}:cluster/${local.cluster_name}"]`
+  - `associations`:
+    - `ebs_csi = { cluster_name = module.eks.cluster_name, namespace = "kube-system", service_account = "ebs-csi-controller-sa" }`
 
 ### 4.6 Outputs (`Terraform/eks/outputs.tf`)
+Expose using the module outputs (`module.eks.*`, `module.ebs_csi_pod_identity.*`):
 - `workspace`
 - `cluster_name`, `cluster_arn`, `cluster_endpoint`, `cluster_version`, `cluster_security_group_id`
 - `cluster_certificate_authority_data` (`sensitive = true`)
-- `oidc_provider_arn`, `oidc_provider_url`
-- `node_group_arn`, `node_group_status`
-- `ebs_csi_role_arn`
-- `configure_kubectl_command` (`aws eks update-kubeconfig --region ${var.region} --name ${aws_eks_cluster.main.name}`)
+- `oidc_provider_arn`, `oidc_provider_url` (`module.eks.cluster_oidc_issuer_url`)
+- `node_group_arn` (`module.eks.eks_managed_node_groups["main"].node_group_arn`), `node_group_status` (`module.eks.eks_managed_node_groups["main"].node_group_status`)
+- `ebs_csi_role_arn` (`module.ebs_csi_pod_identity.iam_role_arn`)
+- `configure_kubectl_command` (`aws eks update-kubeconfig --region ${var.region} --name ${module.eks.cluster_name}`)
 
 ## 5. Documentation (`Terraform/README.md`)
 
-Update `ai-platform/project/faderosyad-aws/Terraform/README.md` to document:
-- Updated `networking/` resources (NAT GW, EIP, private route table, EKS subnet tags, new outputs, pinned `hashicorp/aws` `6.75.0`).
-- New `eks/` root (architecture, node group table, addons, Pod Identity for EBS CSI, backend prefix, outputs, and deploy commands).
-- Explicit apply order: `networking/` first, then `eks/`.
-
-> Note: `project/faderosyad-aws/README.md` baseline sync will be completed by SRE Planner after SRE Reviewer signs off.
+Update `ai-platform/project/faderosyad-aws/Terraform/README.md` to reflect:
+- `Terraform/eks/` now uses pinned public modules (`terraform-aws-modules/eks/aws` `21.31.0` and `terraform-aws-modules/eks-pod-identity/aws` `2.12.0`), centralized `data.tf`, and pinned providers (`aws 6.75.0`, `tls 4.0.6`, `time 0.14.2`).
+- Note that `terraform-aws-modules/eks/aws` also creates a KMS key for EKS secrets encryption by default (`create_kms_key = true`).

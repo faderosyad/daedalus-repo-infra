@@ -4,13 +4,15 @@ This guide reflects the actual AWS (`faderosyad-aws`) and GCP (`GCP-Test-Project
 
 ## Core Conventions
 
-- Use official public providers (`hashicorp/aws`, `hashicorp/google`) where possible.
-- Require Terraform `>= 1.5.0` and pin exact provider versions (for example, `6.75.0` for AWS, `6.30.0` for GCP). Keep `.terraform.lock.hcl` committed in each root.
-- Run `terraform fmt` after editing `.tf` files.
-- Keep one independent Terraform root per resource domain under `project/<project-name>/Terraform/`.
-- Do not write cross-root resource references. Share values across roots using aligned workspace-keyed variables, `data` source lookups, or `terraform_remote_state` outputs.
-- Keep tightly coupled resources together in one root (for example, VPC, subnets, IGW, and route tables stay in `networking/`).
-- Document apply order, backend prefixes, outputs, and workspace commands in `project/<project-name>/Terraform/README.md` whenever roots, names, or dependencies change.
+- **Use official public providers** (`hashicorp/aws`, `hashicorp/google`) where possible.
+- **Prefer public verified modules**: Always prefer official or widely trusted public Terraform Registry modules (for example, `terraform-aws-modules/eks/aws`, `terraform-aws-modules/eks-pod-identity/aws`) instead of hand-writing large sets of low-level resources when a well-maintained module fits the domain.
+- **Pin exact provider and module versions**: Require Terraform `>= 1.5.0` and pin exact versions (`version = "X.Y.Z"`, never loose ranges like `~>`) for **both** providers (for example, `6.75.0` for AWS, `6.30.0` for GCP) and modules (for example, `21.31.0` for EKS) to minimize unexpected update impact. Keep `.terraform.lock.hcl` committed in each root.
+- **Centralize data sources in `data.tf`**: Put all `data` blocks in `data.tf` inside each root instead of scattering them across `main.tf`, `iam.tf`, or other files.
+- **Format every change**: Run `terraform fmt` after editing `.tf` files.
+- **Isolate roots by domain**: Keep one independent Terraform root per resource domain under `project/<project-name>/Terraform/`.
+- **No cross-root resource references**: Share values across roots using aligned workspace-keyed variables, `data` source lookups in `data.tf`, or `terraform_remote_state` outputs.
+- **Keep tightly coupled resources together** in one root (for example, VPC, subnets, IGW, NAT gateway, and route tables stay in `networking/`).
+- **Keep docs in sync**: Document apply order, backend prefixes, module/provider versions, outputs, and workspace commands in `project/<project-name>/Terraform/README.md` whenever roots, names, or dependencies change.
 
 ## Variables & Environment Lookups
 
@@ -35,13 +37,15 @@ locals {
 
 ### Guard Against the `default` Workspace
 
-Never treat the `default` workspace as an environment. Prefer an explicit `lifecycle` `precondition` on the root's primary resource (as used in `faderosyad-aws/Terraform/s3/main.tf`):
+Never treat the `default` workspace as an environment. Prefer an explicit `lifecycle` `precondition` on the root's primary resource (as used in `faderosyad-aws/Terraform/s3/main.tf`), or on a `terraform_data.workspace_guard` resource when the root delegates primary resources to a `module` block:
 
 ```hcl
-lifecycle {
-  precondition {
-    condition     = contains(keys(var.bucket_name), local.environment)
-    error_message = "Workspace '${local.environment}' is not supported. Select one of: dev, stg, prd."
+resource "terraform_data" "workspace_guard" {
+  lifecycle {
+    precondition {
+      condition     = contains(keys(var.node_group_config), local.environment)
+      error_message = "Workspace '${local.environment}' is not supported. Select one of: dev, stg, prd."
+    }
   }
 }
 ```
@@ -64,7 +68,7 @@ terraform apply
 
 Follow the project's documented apply order:
 - **GCP (`GCP-Test-Project`)**: `project/` -> `networking/` -> `pritunl-vpn/` and `haproxy/` (both look up the existing VPC/subnet via `data` sources). `gcs/` can run anytime after `project/`.
-- **AWS (`faderosyad-aws`)**: `networking/` and `s3/` are currently independent roots.
+- **AWS (`faderosyad-aws`)**: `networking/` -> `eks/`; `s3/` is independent.
 
 ## Remote State (Shared GCS Backend)
 
@@ -101,6 +105,6 @@ backend "gcs" {
 
 ## Agent Guardrails
 
-- Agents plan, write, format (`terraform fmt`), and review Terraform files and READMEs.
+- Agents plan, write, format (`terraform fmt`), generate provider lock files safely when needed (`terraform providers lock`), and review Terraform files and READMEs.
 - The **owner** runs live `terraform init`, `terraform workspace ...`, `terraform plan`, and `terraform apply` commands manually against cloud and remote state.
-- Before handing off, verify every variable map matches the project's documented environments, every root has a unique backend prefix, and `Terraform/README.md` matches the actual layout and apply order.
+- Before handing off, verify every variable map matches the project's documented environments, all `data` blocks live in `data.tf`, all providers and modules use exact version pins, every root has a unique backend prefix, and `Terraform/README.md` matches the actual layout and apply order.

@@ -6,17 +6,19 @@ Every project keeps its Terraform code under `project/<project-name>/Terraform/`
 
 Each resource-domain directory is an independent Terraform root and contains:
 
-- `terraform.tf` — `required_version`, pinned `required_providers`, and unique GCS `backend "gcs"` prefix
+- `terraform.tf` — `required_version`, exact pinned `required_providers`, and unique GCS `backend "gcs"` prefix
 - `providers.tf` — cloud provider config (`default_tags` on AWS; fixed bootstrap project/region on GCP)
 - `variables.tf` — shared single-value variables and workspace-keyed `map(...)` variables
-- `main.tf` — resources, `locals`, `data` lookups, and workspace preconditions
+- `data.tf` — all `data` source lookups centralized in one file (whenever the root reads external/sibling data)
+- `main.tf` — pinned public module calls, resources, `locals`, and workspace preconditions
 - `outputs.tf` — values exposed for operators or downstream roots
 - `.terraform.lock.hcl` — committed provider dependency lock file
 
 Also maintain `project/<project-name>/Terraform/README.md` with:
 - Domain overview and resource summary tables
+- Pinned provider and module versions
 - Backend prefixes and workspace setup commands
-- Provider version notes and explicit apply order
+- Explicit apply order
 
 ## Current Repository Layouts
 
@@ -26,7 +28,8 @@ project/
 │   ├── README.md
 │   └── Terraform/
 │       ├── README.md
-│       ├── networking/          # VPC, public/private subnets, IGW, public route table
+│       ├── networking/          # VPC, public/private subnets, IGW, NAT GW, route tables
+│       ├── eks/                 # EKS cluster, managed node groups, addons (pinned public modules)
 │       └── s3/                  # Private S3 bucket, encryption, TLS policy, lifecycle
 └── GCP-Test-Project/
     ├── README.md
@@ -41,6 +44,8 @@ project/
 
 ## Grouping Rules
 
-- **Keep coupled network resources together**: VPC, subnets, internet gateways, and route tables belong in one `networking/` root.
-- **No cross-root references**: One root cannot reference `resource.name` from a sibling root. Use aligned workspace-keyed variables, `data` lookups, or `terraform_remote_state` outputs instead.
+- **Keep coupled network resources together**: VPC, subnets, internet gateways, NAT gateways, and route tables belong in one `networking/` root.
+- **Keep `data` blocks in `data.tf`**: Do not scatter `data` sources across `main.tf`, `iam.tf`, or other `.tf` files.
+- **Prefer verified public modules with exact pins**: Call pinned public Registry modules (`version = "X.Y.Z"`) instead of hand-writing large groups of low-level resources.
+- **No cross-root references**: One root cannot reference `resource.name` from a sibling root. Use aligned workspace-keyed variables, `data` lookups in `data.tf`, or `terraform_remote_state` outputs instead.
 - **Only add domains the project needs**: Do not scaffold empty domain folders ahead of requirements.

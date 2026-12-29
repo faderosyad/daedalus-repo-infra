@@ -5,7 +5,7 @@ Each directory under `Terraform/` (`networking/`, `eks/`, and `s3/`) is an indep
 ## Apply order
 
 1. `networking/` — provisions the VPC, subnets, NAT gateway, route tables, and EKS subnet discovery tags.
-2. `eks/` — discovers the VPC and private subnets via AWS `data` sources, so `networking/` must be applied first for the target workspace.
+2. `eks/` — discovers the VPC and private subnets via AWS `data` sources in `data.tf`, so `networking/` must be applied first for the target workspace.
 3. `s3/` — independent of `networking/` and `eks/`; can be applied in any order.
 
 ## `networking/`
@@ -41,25 +41,27 @@ Each workspace has its own VPC, non-overlapping CIDR range, and single NAT gatew
 
 ## `eks/`
 
-Creates one Amazon EKS cluster per workspace in `ap-southeast-3` with Kubernetes `1.37` (`STANDARD` upgrade policy), private-subnet worker nodes, CloudWatch control plane logging, 5 managed addons, EKS Pod Identity for EBS CSI Driver, and an IAM OIDC provider for IRSA.
+Provisions one Amazon EKS cluster per workspace in `ap-southeast-3` using exact-pinned public Terraform Registry modules and centralized data lookups in `data.tf`:
 
-The root discovers the target VPC (`tag:Name = "faderosyad-vpc-[env]"`) and private subnets (`tag:Tier = "private"`) using AWS `data` sources with no cross-root state references.
+- `terraform-aws-modules/eks/aws` pinned to **`21.31.0`**
+- `terraform-aws-modules/eks-pod-identity/aws` pinned to **`2.12.0`**
+
+The root discovers the target VPC (`tag:Name = "faderosyad-vpc-[env]"`) and private subnets (`tag:Tier = "private"`) using `data` blocks centralized in `Terraform/eks/data.tf` (no cross-root state references).
 
 ### Cluster settings
 
 - **Cluster name**: `faderosyad-eks-[env]`
 - **Kubernetes version**: `1.37` (configurable per workspace via `cluster_version`)
 - **Upgrade policy**: `support_type = "STANDARD"`
-- **Access config**: `authentication_mode = "API_AND_CONFIG_MAP"`, `bootstrap_cluster_creator_admin_permissions = true`
-- **API endpoints**: `endpoint_private_access = true` in all workspaces. `endpoint_public_access` defaults to `true` in `dev`/`stg` (`public_access_cidrs = ["0.0.0.0/0"]`; restrict to trusted operator/VPN IPs where possible) and `false` (private-only) in `prd` (`public_access_cidrs = []`, passed as `null` when disabled). Override both variables if an approved operator/VPN CIDR path requires public access in `prd`.
-- **Control plane logging**: `api`, `audit`, `authenticator` to `/aws/eks/faderosyad-eks-[env]/cluster` (retention: `7` days `dev`, `14` days `stg`, `30` days `prd`)
-- **Cluster IAM role**: `faderosyad-eks-[env]-cluster-role` (`AmazonEKSClusterPolicy`)
-- **Node IAM role**: `faderosyad-eks-[env]-node-role` (`AmazonEKSWorkerNodePolicy`, `AmazonEKS_CNI_Policy`, `AmazonEC2ContainerRegistryReadOnly`)
-- **OIDC provider**: IAM OpenID Connect provider configured from the cluster issuer URL for IRSA compatibility
+- **Authentication**: `authentication_mode = "API_AND_CONFIG_MAP"`, `enable_cluster_creator_admin_permissions = true`
+- **API endpoints**: `endpoint_private_access = true` in all workspaces. `endpoint_public_access` defaults to `true` in `dev`/`stg` (`endpoint_public_access_cidrs = ["0.0.0.0/0"]`; restrict to trusted operator/VPN IPs where possible) and `false` (private-only) in `prd` (`endpoint_public_access_cidrs = []`). Override both variables if an approved operator/VPN CIDR path requires public access in `prd`.
+- **Secrets encryption**: `terraform-aws-modules/eks/aws` creates a KMS key for EKS secrets encryption by default (`create_kms_key = true`).
+- **Control plane logging**: `api`, `audit`, `authenticator` to a module-managed CloudWatch log group (retention: `7` days `dev`, `14` days `stg`, `30` days `prd`).
+- **IRSA**: Enabled (`enable_irsa = true`) for OIDC provider compatibility alongside EKS Pod Identity.
 
 ### Managed node group (`faderosyad-eks-ng-[env]`)
 
-Runs in private subnets only using `AL2023_x86_64_STANDARD`, `max_unavailable = 1`, and `ignore_changes = [scaling_config[0].desired_size]`.
+Managed via `eks_managed_node_groups.main` in private subnets only using `AL2023_x86_64_STANDARD`, `use_name_prefix = false`, and `update_config = { max_unavailable = 1 }`.
 
 | Workspace | Instance types | Capacity type | Min | Desired | Max | Disk (GiB) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -69,17 +71,18 @@ Runs in private subnets only using `AL2023_x86_64_STANDARD`, `max_unavailable = 
 
 ### Managed addons and EBS CSI Pod Identity
 
-All addons use `resolve_conflicts_on_create = "OVERWRITE"` and `resolve_conflicts_on_update = "PRESERVE"`:
+All addons are managed inside `module "eks"` with `most_recent = true`, `resolve_conflicts_on_create = "OVERWRITE"`, and `resolve_conflicts_on_update = "PRESERVE"`:
 
-- `vpc-cni`
-- `kube-proxy`
-- `eks-pod-identity-agent`
-- `coredns` (depends on `aws_eks_node_group.main`)
-- `aws-ebs-csi-driver` (depends on `aws_eks_node_group.main`, `eks-pod-identity-agent`, and `aws_eks_pod_identity_association.ebs_csi`)
+- `vpc-cni` (`before_compute = true`)
+- `kube-proxy` (`before_compute = true`)
+- `eks-pod-identity-agent` (`before_compute = true`)
+- `coredns`
+- `aws-ebs-csi-driver`
 
-EBS CSI Driver uses **EKS Pod Identity**:
-- IAM role: `faderosyad-eks-[env]-ebs-csi-role` (trusts `pods.eks.amazonaws.com` with `sts:AssumeRole` and `sts:TagSession`, scoped via `StringEquals` on `aws:SourceAccount` and `aws:SourceArn` to the target cluster ARN)
-- Attached policy: `arn:aws:iam::aws:policy/service-role/AmazonEBSCSIDriverPolicy`
+EBS CSI Driver uses `module "ebs_csi_pod_identity"` (`terraform-aws-modules/eks-pod-identity/aws` `2.12.0`):
+- IAM role name: `faderosyad-eks-ebs-csi-[env]` (`use_name_prefix = false`)
+- Policy: `attach_aws_ebs_csi_policy = true`
+- Trust policy conditions: `StringEquals` on `aws:SourceAccount` and `aws:SourceArn` scoped to `arn:<partition>:eks:ap-southeast-3:<account-id>:cluster/faderosyad-eks-[env]`
 - Association: namespace `kube-system`, service account `ebs-csi-controller-sa`
 
 ### Outputs
@@ -121,13 +124,15 @@ Creates one private S3 bucket per workspace in `ap-southeast-3`.
 - `bucket_arn`
 - `bucket_regional_domain_name`
 
-## State, provider, and workspace setup
+## State, provider, module, and workspace setup
 
-Terraform requires `>= 1.5.0`.
+Terraform requires `>= 1.5.0`. All provider and module versions are exact-pinned (`version = "X.Y.Z"`).
 
-- `networking/` pins `hashicorp/aws` to `6.75.0` and includes `.terraform.lock.hcl`.
-- `eks/` pins `hashicorp/aws` to `6.75.0` and `hashicorp/tls` to `4.0.6` and includes `.terraform.lock.hcl`.
-- `s3/` pins `hashicorp/aws` to `6.75.0` and includes `.terraform.lock.hcl`.
+| Root | Pinned providers | Pinned modules | Lockfile |
+| --- | --- | --- | --- |
+| `networking/` | `hashicorp/aws = 6.75.0` | None | `.terraform.lock.hcl` committed |
+| `eks/` | `hashicorp/aws = 6.75.0`, `hashicorp/tls = 4.0.6`, `hashicorp/time = 0.14.2` | `terraform-aws-modules/eks/aws = 21.31.0`, `terraform-aws-modules/eks-pod-identity/aws = 2.12.0` | `.terraform.lock.hcl` committed |
+| `s3/` | `hashicorp/aws = 6.75.0` | None | `.terraform.lock.hcl` committed |
 
 Terraform state uses the shared GCS bucket `faderosyad-terraform-state` with a root-specific prefix:
 
@@ -141,7 +146,11 @@ Authenticate through both your Google Cloud credentials chain (for remote state)
 
 Terraform workspaces (`dev`, `stg`, `prd`) isolate each environment under each prefix.
 
-- `networking/`, `eks/`, and `s3/` each enforce an explicit `lifecycle { precondition { ... } }` on their primary resource (`aws_vpc.main`, `aws_eks_cluster.main`, and `aws_s3_bucket.main`) rejecting `default` and any workspace other than `dev`, `stg`, or `prd`.
+- `networking/` enforces an explicit `lifecycle { precondition { ... } }` on `aws_vpc.main`.
+- `eks/` enforces an explicit `lifecycle { precondition { ... } }` on `terraform_data.workspace_guard` (referenced via `depends_on` by `module "eks"`).
+- `s3/` enforces an explicit `lifecycle { precondition { ... } }` on `aws_s3_bucket.main`.
+
+All three reject `default` and any workspace other than `dev`, `stg`, or `prd`.
 
 ### Deploy `networking/` (apply first)
 

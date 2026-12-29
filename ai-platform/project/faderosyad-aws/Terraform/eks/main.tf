@@ -16,65 +16,8 @@ locals {
   )
 }
 
-data "aws_vpc" "main" {
-  filter {
-    name   = "tag:Name"
-    values = ["faderosyad-vpc-${local.environment}"]
-  }
-}
-
-data "aws_subnets" "private" {
-  filter {
-    name   = "vpc-id"
-    values = [data.aws_vpc.main.id]
-  }
-
-  filter {
-    name   = "tag:Tier"
-    values = ["private"]
-  }
-}
-
-resource "aws_cloudwatch_log_group" "eks" {
-  name              = "/aws/eks/${local.cluster_name}/cluster"
-  retention_in_days = local.log_retention_days
-
-  tags = {
-    Name = "faderosyad-eks-logs-${local.environment}"
-  }
-}
-
-resource "aws_eks_cluster" "main" {
-  name     = local.cluster_name
-  role_arn = aws_iam_role.eks_cluster.arn
-  version  = local.cluster_version
-
-  upgrade_policy {
-    support_type = "STANDARD"
-  }
-
-  access_config {
-    authentication_mode                         = "API_AND_CONFIG_MAP"
-    bootstrap_cluster_creator_admin_permissions = true
-  }
-
-  vpc_config {
-    subnet_ids              = data.aws_subnets.private.ids
-    endpoint_private_access = true
-    endpoint_public_access  = local.endpoint_public_access
-    public_access_cidrs     = local.endpoint_public_access ? local.public_access_cidrs : null
-  }
-
-  enabled_cluster_log_types = ["api", "audit", "authenticator"]
-
-  tags = {
-    Name = local.cluster_name
-  }
-
-  depends_on = [
-    aws_iam_role_policy_attachment.eks_cluster,
-    aws_cloudwatch_log_group.eks,
-  ]
+resource "terraform_data" "workspace_guard" {
+  input = local.environment
 
   lifecycle {
     precondition {
@@ -84,38 +27,110 @@ resource "aws_eks_cluster" "main" {
   }
 }
 
-resource "aws_eks_node_group" "main" {
-  cluster_name    = aws_eks_cluster.main.name
-  node_group_name = local.node_group_name
-  node_role_arn   = aws_iam_role.eks_node_group.arn
-  subnet_ids      = data.aws_subnets.private.ids
+module "eks" {
+  source  = "terraform-aws-modules/eks/aws"
+  version = "21.31.0"
 
-  ami_type       = "AL2023_x86_64_STANDARD"
-  capacity_type  = try(local.node_group.capacity_type, null)
-  instance_types = try(local.node_group.instance_types, [])
-  disk_size      = try(local.node_group.disk_size, null)
+  name               = local.cluster_name
+  kubernetes_version = local.cluster_version
 
-  scaling_config {
-    min_size     = try(local.node_group.min_size, 1)
-    desired_size = try(local.node_group.desired_size, 1)
-    max_size     = try(local.node_group.max_size, 1)
+  upgrade_policy = {
+    support_type = "STANDARD"
   }
 
-  update_config {
-    max_unavailable = 1
+  authentication_mode                      = "API_AND_CONFIG_MAP"
+  enable_cluster_creator_admin_permissions = true
+  enable_irsa                              = true
+
+  vpc_id     = data.aws_vpc.main.id
+  subnet_ids = data.aws_subnets.private.ids
+
+  endpoint_private_access      = true
+  endpoint_public_access       = local.endpoint_public_access
+  endpoint_public_access_cidrs = local.endpoint_public_access ? local.public_access_cidrs : []
+
+  enabled_log_types                      = ["api", "audit", "authenticator"]
+  create_cloudwatch_log_group            = true
+  cloudwatch_log_group_retention_in_days = local.log_retention_days
+
+  addons = {
+    vpc-cni = {
+      before_compute              = true
+      most_recent                 = true
+      resolve_conflicts_on_create = "OVERWRITE"
+      resolve_conflicts_on_update = "PRESERVE"
+    }
+    kube-proxy = {
+      before_compute              = true
+      most_recent                 = true
+      resolve_conflicts_on_create = "OVERWRITE"
+      resolve_conflicts_on_update = "PRESERVE"
+    }
+    eks-pod-identity-agent = {
+      before_compute              = true
+      most_recent                 = true
+      resolve_conflicts_on_create = "OVERWRITE"
+      resolve_conflicts_on_update = "PRESERVE"
+    }
+    coredns = {
+      most_recent                 = true
+      resolve_conflicts_on_create = "OVERWRITE"
+      resolve_conflicts_on_update = "PRESERVE"
+    }
+    aws-ebs-csi-driver = {
+      most_recent                 = true
+      resolve_conflicts_on_create = "OVERWRITE"
+      resolve_conflicts_on_update = "PRESERVE"
+    }
   }
 
-  tags = {
-    Name = local.node_group_name
+  eks_managed_node_groups = local.node_group == null ? {} : {
+    main = {
+      name            = local.node_group_name
+      use_name_prefix = false
+      ami_type        = "AL2023_x86_64_STANDARD"
+      instance_types  = local.node_group.instance_types
+      capacity_type   = local.node_group.capacity_type
+      min_size        = local.node_group.min_size
+      desired_size    = local.node_group.desired_size
+      max_size        = local.node_group.max_size
+      disk_size       = local.node_group.disk_size
+
+      update_config = {
+        max_unavailable = 1
+      }
+    }
   }
 
-  lifecycle {
-    ignore_changes = [scaling_config[0].desired_size]
-  }
+  depends_on = [terraform_data.workspace_guard]
+}
 
-  depends_on = [
-    aws_iam_role_policy_attachment.eks_node_worker,
-    aws_iam_role_policy_attachment.eks_node_cni,
-    aws_iam_role_policy_attachment.eks_node_ecr,
+module "ebs_csi_pod_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "2.12.0"
+
+  name                      = "faderosyad-eks-ebs-csi-${local.environment}"
+  use_name_prefix           = false
+  attach_aws_ebs_csi_policy = true
+
+  trust_policy_conditions = [
+    {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [data.aws_caller_identity.current.account_id]
+    },
+    {
+      test     = "StringEquals"
+      variable = "aws:SourceArn"
+      values   = ["arn:${data.aws_partition.current.partition}:eks:${var.region}:${data.aws_caller_identity.current.account_id}:cluster/${local.cluster_name}"]
+    },
   ]
+
+  associations = {
+    ebs_csi = {
+      cluster_name    = module.eks.cluster_name
+      namespace       = "kube-system"
+      service_account = "ebs-csi-controller-sa"
+    }
+  }
 }
