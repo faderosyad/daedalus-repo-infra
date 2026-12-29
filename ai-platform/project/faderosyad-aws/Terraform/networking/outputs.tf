@@ -27,3 +27,18 @@ output "private_subnet_cidrs" {
   description = "Private subnet CIDRs keyed by availability zone."
   value       = { for az, subnet in aws_subnet.private : az => subnet.cidr_block }
 }
+
+output "nat_gateway_id" {
+  description = "ID of the NAT gateway for private subnet egress."
+  value       = aws_nat_gateway.main.id
+}
+
+output "nat_gateway_public_ip" {
+  description = "Public IP address allocated to the NAT gateway."
+  value       = aws_eip.nat.public_ip
+}
+
+output "private_route_table_id" {
+  description = "ID of the private route table associated with private subnets."
+  value       = aws_route_table.private.id
+}
