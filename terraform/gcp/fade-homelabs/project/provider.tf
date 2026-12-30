@@ -10,7 +10,7 @@ terraform {
 
   backend "gcs" {
     bucket = "faderosyad-terraform-state"
-    prefix = "daedalus/terraform/gcp/fade-homelabs"
+    prefix = "daedalus/terraform/gcp/fade-homelabs/project"
   }
 }
 
