@@ -97,13 +97,21 @@ EBS CSI Driver uses `module "ebs_csi_pod_identity"` (`terraform-aws-modules/eks-
 
 ## `s3/`
 
-Creates one private S3 bucket per workspace in `ap-southeast-3`.
+Creates two private S3 buckets per workspace in `ap-southeast-3`. The existing `faderosyad-bucket-openbot-[env]` remains implemented with its current stacked resources and lifecycle/versioning settings. The new `faderosyad-ai-bucket-[env]` uses the pinned `terraform-aws-modules/s3-bucket/aws` module (`5.18.0`).
 
 | Workspace | Bucket name | Versioning | Object expiration | Abort incomplete multipart uploads |
 | --- | --- | --- | --- | --- |
 | `dev` | `faderosyad-bucket-openbot-dev` | `Disabled` | `3` days | `7` days |
 | `stg` | `faderosyad-bucket-openbot-stg` | `Disabled` | `7` days | `7` days |
 | `prd` | `faderosyad-bucket-openbot-prd` | `Enabled` | None | `7` days |
+
+The new AI bucket is configured separately:
+
+| Workspace | Bucket name | Retention / versioning | Lifecycle / deletion policy | `force_destroy` |
+| --- | --- | --- | --- | --- |
+| `dev` | `faderosyad-ai-bucket-dev` | None / Disabled | None | `true` |
+| `stg` | `faderosyad-ai-bucket-stg` | None / Disabled | None | `true` |
+| `prd` | `faderosyad-ai-bucket-prd` | None / Disabled | None | `true` |
 
 ### Security controls and tags
 
@@ -114,6 +122,10 @@ Creates one private S3 bucket per workspace in `ap-southeast-3`.
 - **Transport policy**: bucket policy explicitly denies requests where `aws:SecureTransport` is `"false"` (HTTPS-only)
 - **Lifecycle rules**: `filter {}` rule blocks; dynamic `expire-objects` rule when `expiration_days` is non-null, plus `abort-incomplete-multipart-uploads` after `7` days in all workspaces
 - **Default tags**: `Project = "faderosyad-aws"`, `Environment = terraform.workspace`, `ManagedBy = "Terraform"`
+- **AI bucket module**: `terraform-aws-modules/s3-bucket/aws = 5.18.0` (exact pin), with all four public access blocks enabled, `BucketOwnerEnforced` ownership, `SSE-S3` (`AES256`), and an HTTPS-only deny policy.
+- **AI bucket retention and lifecycle**: Object Lock is disabled, versioning is disabled, and no lifecycle, expiration, or deletion rules are configured.
+- **AI bucket deletion behavior**: `force_destroy = true` in every workspace is an explicit owner override of the normal `force_destroy = false` guideline. Terraform can delete a non-empty AI bucket and its objects.
+- Existing `faderosyad-bucket-openbot-[env]` stacked resources and their behavior are unchanged.
 
 > **Private subnet note:** Private subnets now have outbound internet egress via the single NAT gateway in `networking/`. Consider adding an S3 Gateway VPC Endpoint later to keep S3 traffic inside the AWS backbone and avoid NAT data transfer charges.
 
@@ -123,6 +135,9 @@ Creates one private S3 bucket per workspace in `ap-southeast-3`.
 - `bucket_name`
 - `bucket_arn`
 - `bucket_regional_domain_name`
+- `ai_bucket_name`
+- `ai_bucket_arn`
+- `ai_bucket_regional_domain_name`
 
 ## State, provider, module, and workspace setup
 
@@ -132,7 +147,7 @@ Terraform requires `>= 1.5.0`. All provider and module versions are exact-pinned
 | --- | --- | --- | --- |
 | `networking/` | `hashicorp/aws = 6.75.0` | None | `.terraform.lock.hcl` committed |
 | `eks/` | `hashicorp/aws = 6.75.0`, `hashicorp/tls = 4.0.6`, `hashicorp/time = 0.14.2` | `terraform-aws-modules/eks/aws = 21.31.0`, `terraform-aws-modules/eks-pod-identity/aws = 2.12.0` | `.terraform.lock.hcl` committed |
-| `s3/` | `hashicorp/aws = 6.75.0` | None | `.terraform.lock.hcl` committed |
+| `s3/` | `hashicorp/aws = 6.75.0` | `terraform-aws-modules/s3-bucket/aws = 5.18.0` | `.terraform.lock.hcl` committed |
 
 Terraform state uses the shared GCS bucket `faderosyad-terraform-state` with a root-specific prefix:
 
