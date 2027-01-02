@@ -2,7 +2,7 @@
 
 Terraform infrastructure for Fade Rosyad's AWS environment in `ap-southeast-3` (Jakarta) across three isolated workspaces (`dev`, `stg`, `prd`).
 
-The current scope provisions one VPC per environment (`Terraform/networking/`) with DNS support/hostnames enabled, an internet gateway, two public subnets with a public default route, a single NAT gateway with a private route table for private subnet internet egress, one Amazon EKS cluster with private managed worker nodes (`Terraform/eks/`), and one private S3 bucket per environment (`Terraform/s3/`) with workspace-specific lifecycle and versioning rules.
+The current scope provisions one VPC per environment (`Terraform/networking/`) with DNS support/hostnames enabled, an internet gateway, two public subnets with a public default route, a single NAT gateway with a private route table for private subnet internet egress, one Amazon EKS cluster with private managed worker nodes (`Terraform/eks/`), and two private S3 buckets per environment (`Terraform/s3/`): `faderosyad-bucket-openbot-[env]` (stacked resources with workspace-specific lifecycle and versioning rules) and `faderosyad-ai-bucket-[env]` (pinned public module with no retention or lifecycle policies and `force_destroy = true`).
 
 See [Terraform/README.md](Terraform/README.md) for deployment instructions, apply order, state setup, outputs, and tagging details.
 
@@ -61,16 +61,29 @@ Environment tokens used in resource names:
 
 ### S3
 
-All buckets are in `ap-southeast-3` and use the exact environment-specific names below.
+All buckets are in `ap-southeast-3`, managed under `Terraform/s3/`, and share the private security baseline (all S3 Block Public Access settings enabled, `BucketOwnerEnforced` ownership with ACLs disabled, `SSE-S3` `AES256` encryption, and HTTPS-only bucket policy denying `aws:SecureTransport = false`).
 
-- **Bucket name pattern**: `faderosyad-bucket-openbot-[env]`
-- **Shared security defaults**: all S3 Block Public Access settings enabled, `BucketOwnerEnforced` ownership (ACLs disabled), `SSE-S3` encryption (`AES256`), bucket policy denying non-HTTPS requests (`aws:SecureTransport = false`), and `force_destroy = false`
+#### `faderosyad-bucket-openbot-[env]` (stacked resources, unchanged)
+
+- **Protection**: `force_destroy = false`
 
 | Workspace | Bucket name | Object expiration | Incomplete multipart upload abort | Versioning |
 | --- | --- | --- | --- | --- |
 | `dev` | `faderosyad-bucket-openbot-dev` | 3 days | 7 days | Disabled |
 | `stg` | `faderosyad-bucket-openbot-stg` | 7 days | 7 days | Disabled |
 | `prd` | `faderosyad-bucket-openbot-prd` | None | 7 days | Enabled |
+
+#### `faderosyad-ai-bucket-[env]` (`terraform-aws-modules/s3-bucket/aws` `5.18.0`)
+
+- **Retention / Object Lock**: None (`object_lock_enabled = false`, versioning disabled)
+- **Deletion / Lifecycle policy**: None (`lifecycle_rule = []`)
+- **Protection**: `force_destroy = true` in all workspaces (explicit owner override of the default `false` guideline; allows deleting non-empty buckets)
+
+| Workspace | Bucket name | Retention / Versioning | Lifecycle / Deletion policy | `force_destroy` |
+| --- | --- | --- | --- | --- |
+| `dev` | `faderosyad-ai-bucket-dev` | None / Disabled | None | `true` |
+| `stg` | `faderosyad-ai-bucket-stg` | None / Disabled | None | `true` |
+| `prd` | `faderosyad-ai-bucket-prd` | None / Disabled | None | `true` |
 
 ## Target Cloud Architecture
 
@@ -87,6 +100,7 @@ flowchart TB
         DEVPRIVB["Private 3b: 10.12.4.0/24"]
         DEVEKS["EKS: faderosyad-eks-dev (1.37)<br/>SPOT t3.medium (1-3) + 5 addons"]
         DEVS3["S3: faderosyad-bucket-openbot-dev<br/>private, AES256, TLS only, expire 3d"]
+        DEVAIS3["S3: faderosyad-ai-bucket-dev<br/>module 5.18.0, private, AES256, TLS only<br/>no retention/lifecycle, force_destroy=true"]
         DEVVPC --> DEVIGW --> DEVRT
         DEVRT --> DEVPUBA
         DEVRT --> DEVPUBB
@@ -108,6 +122,7 @@ flowchart TB
         STGPRIVB["Private 3b: 10.13.4.0/24"]
         STGEKS["EKS: faderosyad-eks-stg (1.37)<br/>SPOT t3.medium (2-4) + 5 addons"]
         STGS3["S3: faderosyad-bucket-openbot-stg<br/>private, AES256, TLS only, expire 7d"]
+        STGAIS3["S3: faderosyad-ai-bucket-stg<br/>module 5.18.0, private, AES256, TLS only<br/>no retention/lifecycle, force_destroy=true"]
         STGVPC --> STGIGW --> STGRT
         STGRT --> STGPUBA
         STGRT --> STGPUBB
@@ -129,6 +144,7 @@ flowchart TB
         PRDPRIVB["Private 3b: 10.14.4.0/24"]
         PRDEKS["EKS: faderosyad-eks-prd (1.37)<br/>ON_DEMAND t3.large (2-6), private API"]
         PRDS3["S3: faderosyad-bucket-openbot-prd<br/>private, AES256, TLS only, versioned"]
+        PRDAIS3["S3: faderosyad-ai-bucket-prd<br/>module 5.18.0, private, AES256, TLS only<br/>no retention/lifecycle, force_destroy=true"]
         PRDVPC --> PRDIGW --> PRDRT
         PRDRT --> PRDPUBA
         PRDRT --> PRDPUBB

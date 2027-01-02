@@ -14,6 +14,16 @@ variable "bucket_name" {
   }
 }
 
+variable "ai_bucket_name" {
+  description = "Globally unique AI S3 bucket name for each workspace."
+  type        = map(string)
+  default = {
+    dev = "faderosyad-ai-bucket-dev"
+    stg = "faderosyad-ai-bucket-stg"
+    prd = "faderosyad-ai-bucket-prd"
+  }
+}
+
 variable "versioning_enabled" {
   description = "Whether S3 object versioning is enabled for each workspace."
   type        = map(bool)

@@ -1,6 +1,7 @@
 locals {
   environment        = terraform.workspace
   bucket_name        = lookup(var.bucket_name, local.environment, null)
+  ai_bucket_name     = lookup(var.ai_bucket_name, local.environment, null)
   versioning_enabled = lookup(var.versioning_enabled, local.environment, false)
   expiration_days    = lookup(var.expiration_days, local.environment, null)
 }
@@ -15,7 +16,7 @@ resource "aws_s3_bucket" "main" {
 
   lifecycle {
     precondition {
-      condition     = contains(keys(var.bucket_name), local.environment) && contains(keys(var.versioning_enabled), local.environment) && contains(keys(var.expiration_days), local.environment)
+      condition     = contains(keys(var.bucket_name), local.environment) && contains(keys(var.versioning_enabled), local.environment) && contains(keys(var.expiration_days), local.environment) && contains(keys(var.ai_bucket_name), local.environment)
       error_message = "Workspace '${local.environment}' is not supported. Select one of: dev, stg, prd."
     }
   }
@@ -115,4 +116,42 @@ resource "aws_s3_bucket_policy" "main" {
   policy = data.aws_iam_policy_document.enforce_tls.json
 
   depends_on = [aws_s3_bucket_public_access_block.main]
+}
+
+module "ai_bucket" {
+  source  = "terraform-aws-modules/s3-bucket/aws"
+  version = "5.18.0"
+
+  bucket        = local.ai_bucket_name
+  force_destroy = true
+
+  # Private bucket baseline
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+
+  control_object_ownership = true
+  object_ownership         = "BucketOwnerEnforced"
+
+  server_side_encryption_configuration = {
+    rule = {
+      apply_server_side_encryption_by_default = {
+        sse_algorithm = "AES256"
+      }
+    }
+  }
+
+  attach_deny_insecure_transport_policy = true
+
+  # No retention policy and no lifecycle/deletion policy
+  object_lock_enabled = false
+  versioning          = {}
+  lifecycle_rule      = []
+
+  tags = {
+    Name = local.ai_bucket_name
+  }
+
+  depends_on = [aws_s3_bucket.main]
 }
